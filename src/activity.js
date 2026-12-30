@@ -1,4 +1,5 @@
-import {join,previous} from './session.js';
+import {join} from './session.js';
+import {previous} from './recovery.mjs';
 import {DiscordSDK} from '@discord/embedded-app-sdk';
 import {queryServer} from './status.mjs';
 const id='1587945360205152270';
@@ -34,7 +35,10 @@ async function signIn(){
   $('play').onclick=()=>{if(token){$('play').disabled=true;join(token,sdk,auth.user.id,previous(auth.user.id))}};
   show('discord',auth.user.username,'ok');
   const restore=previous(auth.user.id);
-  if(restore){$('play').disabled=true;join(token,sdk,auth.user.id,restore)}
+  if(restore){
+    show('message','Restoring your Microsoft sign-in…');
+    $('play').disabled=true;join(token,sdk,auth.user.id,restore);
+  }
 
   sdk.subscribe('ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE',participants).catch(()=>{});
   const get=sdk.commands.getActivityInstanceConnectedParticipants??sdk.commands.getInstanceConnectedParticipants;
@@ -44,7 +48,7 @@ async function signIn(){
 async function test(){
   $('play').hidden=true;$('login').disabled=true;
   try{
-    if(!token){show('message','Waiting for Discord authorization…');if(await signIn())return}
+    if(!token){show('message',previous()?'Reconnecting to Discord to restore your Microsoft sign-in…':'Waiting for Discord authorization…');if(await signIn())return}
     show('message','Checking the UGN server through your signed connection…');
     show('server','Contacting…');
     const online=await queryServer(token);
@@ -53,7 +57,7 @@ async function test(){
   }catch(e){
     if(!token){
       show('discord','Sign-in incomplete','bad');
-      show('message',e.message==='exchange'?'Discord code exchange failed. Check the Launcher API setup.':'Sign-in was cancelled or unavailable. Try again inside Discord.');
+      show('message',previous()?'Select Sign in with Discord to resume the pending Microsoft sign-in.':e.message==='exchange'?'Discord code exchange failed. Check the Launcher API setup.':'Sign-in was cancelled or unavailable. Try again inside Discord.');
     }else{
       show('server','Test failed','bad');
       show('message','Signed in. The server check failed. Close other Launcher sessions and retry.');
@@ -68,6 +72,7 @@ async function start(){
     sdk=new DiscordSDK(id);await sdk.ready();
     show('discord','Ready');show('message','Sign in to verify your Discord identity and test the connection to UGN.');
     $('login').onclick=test;$('login').hidden=false;
+    if(previous())await test();
   }catch{show('discord','Unavailable','bad');show('message','Reopen UGN Launcher inside Discord.')}
   finally{clearTimeout(timer)}
 }

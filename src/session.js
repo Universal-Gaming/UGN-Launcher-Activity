@@ -1,20 +1,11 @@
 import {viewport} from './view.js';
 const el=id=>document.getElementById(id);
 const controls=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','ControlLeft'];
-const storageKey='ugn.pending.v3';
-function pending(value){
-  try{if(value)sessionStorage.setItem(storageKey,JSON.stringify(value));else sessionStorage.removeItem(storageKey)}catch{}
-}
-export function previous(user){
- try{
-   const a=JSON.parse(sessionStorage.getItem(storageKey));
-   if(a?.user===user&&a.until>Date.now()&&/^[0-9a-f]{64}$/.test(a.id))return a;
- }catch{}
-}
+import {remember as record,forget,previous} from './recovery.mjs';
 export async function join(token,sdk,user,prior){
  const id=prior?.id||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
  let joined=false,ack=!!prior,attempts=0,retry;
- function remember(){pending({id,user,until:Date.now()+150000})}
+ function remember(){record(user,id)}
 
  const panel=el('session'),note=el('note'),canvas=el('world'),keys=new Set();
  const abort=new AbortController(),listen=(node,k,fn)=>node.addEventListener(k,fn,{signal:abort.signal});
@@ -22,14 +13,14 @@ export async function join(token,sdk,user,prior){
  let ws,display,timer,yaw=0,pitch=0,closed=false,playing=false,slot=0,drag,expired=false;
  panel.hidden=false;el('menu').hidden=true;el('ready').hidden=true;el('authbox').hidden=true;
  el('pad').hidden=true;el('hud').textContent='';el('again').hidden=true;el('startGame').hidden=true;
- text('Requesting a private UGN session…');
+ text(prior?'Restoring your Microsoft sign-in…':'Requesting a private UGN session…');
  const send=m=>{if(ws?.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m))};
  const action=action=>send({action});
  const problem=el('problem');
  problem.hidden=true;
  function finish(msg,preserve=false,dismiss=false){
    if(closed)return;closed=true;clearTimeout(retry);
-   if(preserve)remember();else{pending(null);action('cancel')}
+   if(preserve)remember();else{forget(id);action('cancel')}
    abort.abort();clearInterval(timer);clearTimeout(expired);keys.clear();
    ws?.close();display?.close();el('mscode').textContent='';
    for(const name of ['authbox','startGame','again','ready','pad'])el(name).hidden=true;
@@ -45,14 +36,18 @@ export async function join(token,sdk,user,prior){
      el('leave').textContent='Close';el('leave').onclick=back;el('back').onclick=back;
    }
    el('message').textContent=msg;el('play').disabled=false;
+   el('play').textContent=previous(user)?'Resume Microsoft sign-in':'Sign in with Microsoft';
  }
- listen(window,'pagehide',()=>finish('Disconnected.',ack&&!joined,true));
+ listen(window,'pagehide',e=>{
+   if(e.persisted)window.addEventListener('pageshow',()=>location.reload(),{once:true});
+   finish('Disconnected.',ack&&!joined,true);
+ });
  listen(el('leave'),'click',()=>finish('Session closed. Sign in again to reconnect.',false,true));
  listen(el('openMs'),'click',()=>sdk.commands.openExternalLink({url:'https://www.microsoft.com/link'}).catch(()=>text('Open microsoft.com/link in your browser.')));
  listen(el('startGame'),'click',()=>{
    if(ws?.readyState!==1||joined)return;
    try{display=viewport(canvas)}catch{return finish('Your Discord browser could not start WebGL 2. Try Discord desktop with hardware acceleration enabled.')}
-   joined=true;pending(null);el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')
+   joined=true;forget(id);el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')
  });
  listen(el('again'),'click',()=>action('respawn'));
  listen(el('transfer'),'click',()=>action('transfer'));
@@ -77,7 +72,7 @@ export async function join(token,sdk,user,prior){
    keys.clear();
    if(ack&&!joined&&!closed&&document.hidden)remember();
  });
- listen(window,'pageshow',e=>{if(e.persisted&&closed)location.reload()});
+
  for(const b of document.querySelectorAll('#pad [data-key]')){
    listen(b,'pointerdown',e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)});
    listen(b,'lostpointercapture',()=>keys.delete(b.dataset.key));
@@ -109,9 +104,15 @@ export async function join(token,sdk,user,prior){
    if(closed)return;
    clearTimeout(expired);
    if(code===1008)return finish('The gateway rejected the session. Close any other Launcher session on this account, then try again. (1008)');
-   if(joined||!ack||attempts>=3)return finish('Lost the gateway connection '+(joined?'during play':ack?'while restoring sign-in':'before Microsoft sent a code')+' ('+(code||'network')+').');
+   if(joined||!ack||attempts>=3)return finish('Lost the gateway connection '+(joined?'during play':ack?'while restoring sign-in':'before Microsoft sent a code')+' ('+(code||'network')+').',ack&&!joined);
    el('startGame').disabled=true;
    text('Restoring this sign-in. No new Microsoft code is needed.');
+   if(document.hidden){
+     remember();
+     const onReturn=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',onReturn);connect(true)}};
+     listen(document,'visibilitychange',onReturn);
+     return;
+   }
    const delay=[1000,3500,8500][attempts++];
    clearTimeout(retry);retry=setTimeout(()=>connect(true),delay);
  }
