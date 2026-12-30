@@ -1,0 +1,5 @@
+.discord-client-secret
+.ticket-key.pem
+.env*
+node_modules/
+dist/

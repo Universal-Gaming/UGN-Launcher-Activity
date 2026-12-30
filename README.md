@@ -1,11 +1,7 @@
 # UGN Launcher Activity
 
-Dedicated GitHub Pages host for Discord application `1587945360205152270`. The root mapping is `activity.launcher.universalgaming.us`. This is independent of the native download site and UGN Craft.
+Dedicated Discord application 1587945360205152270. Pages publishes public/ and the bundled src/activity.js. Keep server/ outside the web root. Use Node 22 or newer and run node --test test/*.mjs.
 
-## Deployment
+Map / to activity.launcher.universalgaming.us, /api to api.launcher.universalgaming.us, and /gateway to gateway.launcher.universalgaming.us. The API requires server/index.js and server/oauth.js, the existing .ticket-key.pem and DISCORD_CLIENT_SECRET or .discord-client-secret alongside index.js. Keep both private files out of Git and limit panel access. Preserve the Gateway pairing and existing port allocations. Requests to /v1/token exchange a Discord authorization code for an identify token. /v1/tickets validates it with Discord. No token is stored in browser storage. Never log codes or tokens.
 
-Push to main to build and publish. Only dist is deployed. The current entry checks the deployment and Discord SDK ready event. It does not authenticate players or contain a playable client.
-
-For the browser build put the entry at public/index.html and generated assets under public/ using relative URLs, or adapt the build step to produce dist directly. Keep the SDK bootstrap and health endpoint. Use only browser-safe configuration here. Keep tokens, private assets, native SDK binaries and server credentials out of the repository.
-
-Test /health.json for the expected app and revision, then open the Activity in Discord and confirm both checks succeed. A normal browser cannot exercise Discord's embedded handshake.
+In a voice channel, open the Activity from two different accounts. Both sign in and verify their own names, two participants, and a live server response. A status request closes after the first reply. Participant count measures Activity attendance only. The status query does not sign into Microsoft, verify Java ownership or enter a world. A playable browser build needs to implement the game session through connectLauncher in src/client.mjs using its own fresh ticket, and handle licensed sign-in, session authentication and gameplay.
