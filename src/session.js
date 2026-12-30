@@ -1,7 +1,21 @@
 import {viewport} from './view.js';
 const el=id=>document.getElementById(id);
 const controls=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','ControlLeft'];
-export async function join(token,sdk){
+const storageKey='ugn.pending.v3';
+function pending(value){
+  try{if(value)sessionStorage.setItem(storageKey,JSON.stringify(value));else sessionStorage.removeItem(storageKey)}catch{}
+}
+export function previous(user){
+ try{
+   const a=JSON.parse(sessionStorage.getItem(storageKey));
+   if(a?.user===user&&a.until>Date.now()&&/^[0-9a-f]{64}$/.test(a.id))return a;
+ }catch{}
+}
+export async function join(token,sdk,user,prior){
+ const id=prior?.id||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
+ let joined=false,ack=!!prior,attempts=0,retry;
+ function remember(){pending({id,user,until:Date.now()+150000})}
+
  const panel=el('session'),note=el('note'),canvas=el('world'),keys=new Set();
  const abort=new AbortController(),listen=(node,k,fn)=>node.addEventListener(k,fn,{signal:abort.signal});
  const text=s=>note.textContent=s;
@@ -11,15 +25,20 @@ export async function join(token,sdk){
  text('Requesting a private UGN session…');
  const send=m=>{if(ws?.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m))};
  const action=action=>send({action});
- function finish(msg){
-   if(closed)return;closed=true;abort.abort();clearInterval(timer);clearTimeout(expired);keys.clear();
+ function finish(msg,preserve=false){
+   if(closed)return;closed=true;clearTimeout(retry);
+   if(preserve)remember();else{pending(null);action('cancel')}
+   abort.abort();clearInterval(timer);clearTimeout(expired);keys.clear();
    ws?.close();display?.close();el('mscode').textContent='';panel.hidden=true;el('menu').hidden=false;
    el('message').textContent=msg;el('play').disabled=false;
  }
- listen(window,'pagehide',()=>finish('Disconnected.'));
+ listen(window,'pagehide',()=>finish('Disconnected.',ack&&!joined));
  listen(el('leave'),'click',()=>finish('Session closed. Sign in again to reconnect.'));
  listen(el('openMs'),'click',()=>sdk.commands.openExternalLink({url:'https://www.microsoft.com/devicelogin'}).catch(()=>text('Open microsoft.com/devicelogin in your browser.')));
- listen(el('startGame'),'click',()=>{el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')});
+ listen(el('startGame'),'click',()=>{
+   if(ws?.readyState!==1||joined)return;
+   joined=true;pending(null);el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')
+ });
  listen(el('again'),'click',()=>action('respawn'));
  listen(el('transfer'),'click',()=>action('transfer'));
  function look(dx,dy){
@@ -39,19 +58,26 @@ export async function join(token,sdk){
  });
  listen(window,'keyup',e=>keys.delete(e.code));
  listen(window,'blur',()=>keys.clear());
- listen(document,'visibilitychange',()=>keys.clear());
+ listen(document,'visibilitychange',()=>{
+   keys.clear();
+   if(ack&&!joined&&!closed&&document.hidden)remember();
+ });
+ listen(window,'pageshow',e=>{if(e.persisted&&closed)location.reload()});
  for(const b of document.querySelectorAll('#pad [data-key]')){
    listen(b,'pointerdown',e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)});
    listen(b,'lostpointercapture',()=>keys.delete(b.dataset.key));
  }
  for(const b of document.querySelectorAll('#pad [data-act]'))listen(b,'click',()=>action(b.dataset.act));
  function update(m){
+   if(['device','progress','profile'].includes(m.event)){ack=true;remember();attempts=0}
    switch(m.event){
+   case 'progress':
+     el('authbox').hidden=true;el('mscode').textContent='';text(m.text);break;
    case 'device':
      el('authbox').hidden=false;el('mscode').textContent=m.code;text('Authorize UGN Rust Launcher on Microsoft’s site.');break;
    case 'profile':
      el('authbox').hidden=true;el('mscode').textContent='';text('Java profile verified · '+m.name);
-     el('startGame').hidden=false;el('startGame').textContent='Join as '+m.name;break;
+     el('startGame').disabled=false;el('startGame').hidden=false;el('startGame').textContent='Join as '+m.name;break;
    case 'notice':text(m.text);break;
    case 'spawn':
      playing=true;el('ready').hidden=false;el('pad').hidden=false;el('again').hidden=true;
@@ -64,16 +90,36 @@ export async function join(token,sdk){
    case 'end':finish(m.text);break;
    }
  }
+ function retryConnection(){
+   if(closed)return;
+   clearTimeout(expired);
+   if(joined||!ack||attempts>=3)return finish('Connection lost. Reopen the Activity to retry.');
+   el('startGame').disabled=true;
+   text('Restoring this sign-in. No new Microsoft code is needed.');
+   const delay=[1000,3500,8500][attempts++];
+   clearTimeout(retry);retry=setTimeout(()=>connect(true),delay);
+ }
+ async function connect(resume){
+   if(closed)return;
+   try{
+     const r=await fetch('/.proxy/api/v1/tickets',{method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(9000)]),cache:'no-store',redirect:'error'});
+     if(!r.ok)return finish('Could not issue a ticket. Wait a minute and reopen the Activity.',resume);
+     const {ticket}=await r.json();if(closed)return;
+     const socket=ws=new WebSocket('wss://'+location.host+'/.proxy/gateway/v1/play');
+     socket.onopen=()=>{
+       if(closed||socket!==ws)return socket.close();
+       socket.send(ticket+':'+id+':'+(resume?'resume':'new'));
+       text(resume?'Restoring your sign-in…':'Waiting for Microsoft sign-in…')
+     };
+     expired=setTimeout(()=>socket.close(),45000);
+     socket.onmessage=e=>{if(!closed&&socket===ws){clearTimeout(expired);try{update(JSON.parse(e.data))}catch{finish('Unable to display the session.')}}};
+     socket.onclose=()=>{if(socket===ws)retryConnection()};
+   }catch{retryConnection()}
+ }
  try{
    display=viewport(canvas);
-   const r=await fetch('/.proxy/api/v1/tickets',{method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(9000)]),cache:'no-store',redirect:'error'});
-   if(!r.ok)return finish('Could not issue a ticket. Wait a minute and reopen the Activity.');
-   const {ticket}=await r.json();if(closed)return;
-   ws=new WebSocket('wss://'+location.host+'/.proxy/gateway/v1/play');
-   ws.onopen=()=>{ws.send(ticket);text('Waiting for Microsoft sign-in…')};
-   expired=setTimeout(()=>finish('Sign-in service timed out.'),45000);
-   ws.onmessage=e=>{clearTimeout(expired);if(!closed)try{update(JSON.parse(e.data))}catch{finish('Unable to display the session.')}};
-   ws.onclose=()=>finish('Session disconnected. Check your network and retry.');
+   await connect(!!prior);
+   if(closed)return;
    timer=setInterval(()=>{
      if(!playing)return;
      look(13*(keys.has('ArrowRight')-keys.has('ArrowLeft')),13*(keys.has('ArrowDown')-keys.has('ArrowUp')));

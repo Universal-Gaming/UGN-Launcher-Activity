@@ -1,4 +1,4 @@
-import {join} from './session.js';
+import {join,previous} from './session.js';
 import {DiscordSDK} from '@discord/embedded-app-sdk';
 import {queryServer} from './status.mjs';
 const id='1587945360205152270';
@@ -31,16 +31,20 @@ async function signIn(){
   const auth=await sdk.commands.authenticate({access_token});
   if(!auth?.user?.id)throw Error();
   token=access_token;
-  $('play').onclick=()=>{if(token){$('play').disabled=true;join(token,sdk)}};
+  $('play').onclick=()=>{if(token){$('play').disabled=true;join(token,sdk,auth.user.id,previous(auth.user.id))}};
   show('discord',auth.user.username,'ok');
+  const restore=previous(auth.user.id);
+  if(restore){$('play').disabled=true;join(token,sdk,auth.user.id,restore)}
+
   sdk.subscribe('ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE',participants).catch(()=>{});
   const get=sdk.commands.getActivityInstanceConnectedParticipants??sdk.commands.getInstanceConnectedParticipants;
   if(get)Promise.resolve(get.call(sdk.commands)).then(participants).catch(()=>{});
+  return !!restore;
 }
 async function test(){
   $('play').hidden=true;$('login').disabled=true;
   try{
-    if(!token){show('message','Waiting for Discord authorization…');await signIn()}
+    if(!token){show('message','Waiting for Discord authorization…');if(await signIn())return}
     show('message','Checking the UGN server through your signed connection…');
     show('server','Contacting…');
     const online=await queryServer(token);
