@@ -31,12 +31,13 @@ function serve(key, dial=upstream){
   server.on('upgrade',(req,socket,head)=>{
     socket.on('error',()=>socket.destroy());
     if(Date.now()-start>=60000){start=Date.now();attempts=0}
-    if(!key || !['/v1/connect','/gateway/v1/connect'].includes(req.url) ||
+    const playing=['/v1/play','/gateway/v1/play'].includes(req.url);
+    if(!key || (!playing&&!['/v1/connect','/gateway/v1/connect'].includes(req.url)) ||
        !origins.has(req.headers.origin) || wss.clients.size>=64 || ++attempts>180)
       return socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
     wss.handleUpgrade(req,socket,head,ws=>{
       socket.setTimeout(0);
-      let tcp,user,ready=false,ended=false;
+      let tcp,user,receive,ready=false,ended=false;
       let bytes=0,frames=0,last=Date.now();
       const authTimer=setTimeout(()=>stop(1008),8000);
       function stop(code){
@@ -64,6 +65,11 @@ function serve(key, dial=upstream){
               t.exp<=Date.now()||t.exp>Date.now()+35000||!/^\d{16,20}$/.test(t.sub)||
               !t.jti||used.has(t.jti)||active.has(t.sub))return stop(1008);
             used.set(t.jti,t.exp);user=t.sub;active.add(user);
+            if(playing){
+              clearTimeout(authTimer);
+              receive=require('./session/bridge').open(user,ws,stop);
+              return;
+            }
             tcp=dial();
             tcp.setNoDelay(true);
             tcp.setTimeout(120000,()=>stop(1001));
@@ -82,6 +88,7 @@ function serve(key, dial=upstream){
           }catch{stop(1008)}
           return;
         }
+        if(receive)return receive(data,binary);
         if(!binary||!ready)return stop(1008);
         if(Date.now()-last>=1000){last=Date.now();bytes=frames=0}
         bytes+=data.length;
