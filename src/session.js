@@ -34,7 +34,7 @@ export async function join(token,sdk,user,prior){
  }
  listen(window,'pagehide',()=>finish('Disconnected.',ack&&!joined));
  listen(el('leave'),'click',()=>finish('Session closed. Sign in again to reconnect.'));
- listen(el('openMs'),'click',()=>sdk.commands.openExternalLink({url:'https://www.microsoft.com/devicelogin'}).catch(()=>text('Open microsoft.com/devicelogin in your browser.')));
+ listen(el('openMs'),'click',()=>sdk.commands.openExternalLink({url:'https://www.microsoft.com/link'}).catch(()=>text('Open microsoft.com/link in your browser.')));
  listen(el('startGame'),'click',()=>{
    if(ws?.readyState!==1||joined)return;
    joined=true;pending(null);el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')
