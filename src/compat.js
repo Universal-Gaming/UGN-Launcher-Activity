@@ -1,6 +1,6 @@
 // Earlier cached documents used activity.js and may lack the sign-in controls.
-if(document.getElementById('login')){
-  import('./activity-identity-v1.js');
+if(document.getElementById('play')){
+  import('./activity-play-v2.js');
 }else{
   const next=new URL('./index.html',location.href);
   next.search=location.search;

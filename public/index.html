@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 8% 85%,#311456,transparent 57%),radial-gradient(ellipse at 100% 10%,#053254,transparent 60%),#07091b;color:#f4f7ff;font:16px/1.55 system-ui,sans-serif;display:grid;place-items:center;min-height:100svh;padding:24px}
 main{width:min(100%,550px);padding:clamp(20px,5vw,44px);background:#0a1025ed;border:1px solid #3d4765;border-radius:26px;box-shadow:0 30px 90px #03051177}header{display:flex;align-items:center;gap:16px;color:#81edff;font-size:12px;letter-spacing:.18em;font-weight:750}img{border-radius:16px;width:68px;height:68px}h1{font-size:clamp(30px,7vw,48px);line-height:1.05;letter-spacing:-.045em;margin:28px 0 12px}p{color:#bbc9e4;margin:0 0 24px}dl{margin:0 0 26px}dl div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #29334f;padding:14px 0;font-size:14px}dd{margin:0;color:#c3c4ff;text-align:right}dd.ok{color:#6debd0}dd.bad{color:#ffbd94}button{border:0;border-radius:12px;padding:13px 22px;font:inherit;font-weight:700;background:#83e9ff;color:#071329;cursor:pointer}button:hover{background:#b0f3ff}button:focus-visible{outline:3px solid white;outline-offset:4px}@media(max-height:470px){main{padding:16px}h1{margin-top:10px}img{width:42px;height:42px}p,dl{margin-bottom:10px}dl div{padding:7px 0}}
-button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}button+button{background:transparent;color:#b6c8eb}button+button:hover{background:#202946}small{display:block;margin-top:16px;color:#aab9d6}button[hidden]{display:none}</style></head><body><main>
+button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}button+button{background:transparent;color:#b6c8eb}button+button:hover{background:#202946}small{display:block;margin-top:16px;color:#aab9d6}button[hidden]{display:none}</style><link rel="stylesheet" href="./session.css"></head><body><main id="menu">
 <header><img src="./launcher.png" alt="">UGN STUDIOS &nbsp; / &nbsp; DISCORD ACTIVITY</header>
 <h1>UGN Launcher</h1>
 
@@ -20,6 +20,19 @@ button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}
 <div><dt>UGN server</dt><dd id="server">Not tested</dd></div>
 </dl>
 <button id="login" hidden>Sign in with Discord</button><button id="retry">Check again</button>
-<small>Connection test · Checks the route to play.universalgaming.us. Joining a world requires a Minecraft client and a licensed account.</small>
+<button id="play" hidden>Sign in with Microsoft</button>
+<small>Universal SMP · Two-player preview. Requires Java Edition. UGN’s gateway handles temporary account tokens in memory during play. Disconnect to end your session. Only enter passwords on Microsoft’s site.</small>
+<small>Desktop · WASD moves, drag or arrow keys look, Space jumps, 1–9 selects a slot. You’ll join your live world. Changes to blocks and inventory persist.</small>
 <noscript>Enable JavaScript to run the connection test.</noscript>
-</main><script type="module" src="./activity-identity-v1.js"></script></body></html>
+</main>
+<section id="session" hidden>
+<div id="ready" hidden><canvas id="world"></canvas></div>
+<div id="bar"><div><p id="note" role="status"></p><div id="hud"></div></div><button id="leave">Disconnect</button></div>
+<div id="authbox" hidden>Open <strong>microsoft.com/devicelogin</strong> and enter this one-time code.
+<code id="mscode"></code><button id="openMs">Open Microsoft</button>
+<small>Keep this code private. Never send screenshots of this screen. Approve only your own UGN Rust Launcher request. Return here after signing in.</small></div>
+<button id="startGame" hidden>Join</button><button id="again" hidden>Respawn</button>
+<div id="pad" hidden><div><span></span><button data-key="KeyW">↑</button><span></span><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
+<div><button id="transfer">SMP</button><button data-key="Space">Jump</button><button data-act="dig">Dig</button><button data-act="use">Use</button></div></div>
+</section>
+<script type="module" src="./activity-play-v2.js"></script></body></html>

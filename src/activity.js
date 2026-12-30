@@ -1,3 +1,4 @@
+import {join} from './session.js';
 import {DiscordSDK} from '@discord/embedded-app-sdk';
 import {queryServer} from './status.mjs';
 const id='1587945360205152270';
@@ -30,13 +31,14 @@ async function signIn(){
   const auth=await sdk.commands.authenticate({access_token});
   if(!auth?.user?.id)throw Error();
   token=access_token;
+  $('play').onclick=()=>{if(token){$('play').disabled=true;join(token,sdk)}};
   show('discord',auth.user.username,'ok');
   sdk.subscribe('ACTIVITY_INSTANCE_PARTICIPANTS_UPDATE',participants).catch(()=>{});
   const get=sdk.commands.getActivityInstanceConnectedParticipants??sdk.commands.getInstanceConnectedParticipants;
   if(get)Promise.resolve(get.call(sdk.commands)).then(participants).catch(()=>{});
 }
 async function test(){
-  $('login').disabled=true;
+  $('play').hidden=true;$('login').disabled=true;
   try{
     if(!token){show('message','Waiting for Discord authorization…');await signIn()}
     show('message','Checking the UGN server through your signed connection…');
@@ -53,7 +55,7 @@ async function test(){
       show('message','Signed in. The server check failed. Close other Launcher sessions and retry.');
       if(/\(40[13]\)/.test(e.message))token=undefined;
     }
-  }finally{$('login').disabled=false;$('login').textContent=token?'Test server again':'Sign in with Discord'}
+  }finally{$('play').hidden=!token;$('login').disabled=false;$('login').textContent=token?'Test server again':'Sign in with Discord'}
 }
 async function start(){
   if(!embedded){show('discord','Open inside Discord');show('message','Open UGN Launcher in a Discord voice channel to sign in and test the multiplayer connection.');return}

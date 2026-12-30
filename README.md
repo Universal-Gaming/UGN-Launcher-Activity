@@ -4,8 +4,18 @@ Dedicated Discord application 1587945360205152270. Pages publishes public/ and t
 
 Map / to activity.launcher.universalgaming.us, /api to api.launcher.universalgaming.us, and /gateway to gateway.launcher.universalgaming.us. The API requires server/index.js and server/oauth.js, the existing .ticket-key.pem and DISCORD_CLIENT_SECRET or .discord-client-secret alongside index.js. Keep both private files out of Git and limit panel access. Preserve the Gateway pairing and existing port allocations. Requests to /v1/token exchange a Discord authorization code for an identify token. /v1/tickets validates it with Discord. No token is stored in browser storage. Never log codes or tokens.
 
-In a voice channel, open the Activity from two different accounts. Both sign in and verify their own names, two participants, and a live server response. A status request closes after the first reply. Participant count measures Activity attendance only. The status query does not sign into Microsoft, verify Java ownership or enter a world. A playable browser build needs to implement the game session through connectLauncher in src/client.mjs using its own fresh ticket, and handle licensed sign-in, session authentication and gameplay.
+In a voice channel, open the Activity from two different accounts. Both sign in and verify their own names, two participants, and a live server response. A status request closes after the first reply. Participant count measures Activity attendance only. The status query closes before game login. The Play preview requests its own ticket on a separate connection.
 
 ## Two-user transport regression
 
 Install the gateway dependency with `npm install --prefix gateway --ignore-scripts`, then run `node --test test/*.mjs integration/*.mjs`. The two-user test runs the real token handler, ticket signer, Gateway and status client on loopback. It substitutes Discord responses, proxy routing and an upstream that waits for both requests before responding. No live account or Minecraft login is involved.
+
+## Browser preview
+
+After the Discord check, choose Sign in with Microsoft. Only enter the code from your own Activity on Microsoft's device login page. Approve UGN Rust Launcher, return to the Activity, check the Java profile and select Join. Do not post a code or a screenshot of that step. Each player needs a different licensed Java profile with multiplayer permissions. The preview can affect real inventory, blocks and player health.
+
+The Gateway serves /v1/play and /gateway/v1/play for two concurrent sessions. It forks one isolated Node process per player with in-memory Prismarine Auth caches, a fixed public Microsoft client ID and no saved tokens. It discards child stdout/stderr. Closing the socket terminates the process. The 1.21.8 Java protocol client uses UGN's fixed Velocity endpoint and requests /server universal-smp after first spawn. A transfer request alone does not prove arrival. Check the destination server console and both player views.
+
+This is a limited original WebGL view of nearby server blocks and simple entity markers. It has keyboard or touch movement, drag look, basic use and dig, hotbar selection via numbers or scroll and manual respawn. There is no full inventory, crafting GUI, resource-pack support or native Rust rendering. Use a safe area. A server requiring packs or different protocol versions may reject connections.
+
+For a new standalone installation place gateway/ on Node 24, run npm ci --ignore-scripts and node --test session.test.js there. Use the existing paired public key and port. The initial live installation uses the parent index.js to load play-99485938/index.js with the existing key, falling back to the old status handler if loading fails.
