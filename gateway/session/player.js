@@ -120,12 +120,9 @@ async function run(){
     if(!/^[A-Z0-9-]{6,16}$/i.test(info.userCode))throw Error('device');
     send({event:'device',code:info.userCode});
   });
-  const s=await flow.getMinecraftJavaToken({fetchProfile:true,fetchEntitlements:true,fetchCertificates:true});
-  if(!licensed(s))return end('A licensed Java Edition profile is required. Check ownership and Xbox settings.');
-  const attrs=await fetch('https://api.minecraftservices.com/player/attributes',{headers:{Authorization:'Bearer '+s.token},redirect:'error',signal:AbortSignal.timeout(8000)});
-  const rights=attrs.ok?await attrs.json():null;
-  if(rights?.privileges?.multiplayerServer?.enabled!==true||rights?.banStatus?.bannedScopes?.MULTIPLAYER)return end('Multiplayer unavailable. Check Xbox privacy and Java multiplayer eligibility.');
-  session=s;send({event:'profile',name:s.profile.name});
+  const result=await require('./authorize').authorize(flow,send,licensed);
+  if(result.error)return end(result.error);
+  session=result.session;send({event:'profile',name:session.profile.name});
 }
 if(require.main===module)run().catch(()=>{if(process.connected)process.send({event:'end',text:'Microsoft or Xbox sign-in failed. Check your account permissions.'});setTimeout(()=>process.exit(1),150)});
 module.exports={licensed,memory,map};

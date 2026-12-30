@@ -17,7 +17,7 @@ function serve(key, dial=upstream){
   server.maxConnections=128;
   server.setTimeout(15000,s=>s.destroy());
   const wss=new WebSocketServer({noServer:true,maxPayload:262144,perMessageDeflate:false,maxFragments:128,maxBufferedChunks:1024});
-  const used=new Map(),active=new Set();
+  const used=new Map(),active=new Map();
   let start=0, attempts=0;
   const sweep=setInterval(()=>{
     for(const [id,exp] of used)if(Date.now()>=exp)used.delete(id);
@@ -43,7 +43,7 @@ function serve(key, dial=upstream){
       function stop(code){
         if(ended)return;
         ended=true;clearTimeout(authTimer);
-        if(user)active.delete(user);
+        if(user&&active.get(user)===ws)active.delete(user);
         if(tcp)tcp.destroy();
         if(ws.readyState===WebSocket.OPEN)ws.close(code);
       }
@@ -56,21 +56,24 @@ function serve(key, dial=upstream){
         if(!user){
           if(binary||data.length>1024)return stop(1008);
           try{
-            const token=data.toString('utf8');
+            const [token,proof='',mode='',extra]=data.toString('utf8').split(':');
+            if(extra!==undefined||((proof||mode)&&(!playing||!/^[a-f0-9]{64}$/.test(proof)||!['new','resume'].includes(mode))))return stop(1008);
+            const resume=playing&&mode==='resume';
             if(!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]{86}$/.test(token))return stop(1008);
             const [body,sig]=token.split('.');
             if(!crypto.verify(null,Buffer.from(body),key,Buffer.from(sig,'base64url')))return stop(1008);
             const t=JSON.parse(Buffer.from(body,'base64url'));
             if(t.app!==app||t.target!=='play.universalgaming.us:25565'||!Number.isSafeInteger(t.exp)||
               t.exp<=Date.now()||t.exp>Date.now()+35000||!/^\d{16,20}$/.test(t.sub)||
-              !t.jti||used.has(t.jti)||active.has(t.sub))return stop(1008);
-            used.set(t.jti,t.exp);user=t.sub;active.add(user);
+              !t.jti||used.has(t.jti)||(active.has(t.sub)&&!resume))return stop(1008);
+            used.set(t.jti,t.exp);user=t.sub;
             if(playing){
               clearTimeout(authTimer);
-              receive=require('./session/bridge').open(user,ws,stop);
+              receive=require('./session/bridge').open(user,ws,stop,proof,resume);
+              if(receive)active.set(user,ws);
               return;
             }
-            tcp=dial();
+            active.set(user,ws);tcp=dial();
             tcp.setNoDelay(true);
             tcp.setTimeout(120000,()=>stop(1001));
             tcp.once('connect',()=>{

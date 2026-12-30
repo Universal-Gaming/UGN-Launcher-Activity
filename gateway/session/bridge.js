@@ -1,42 +1,68 @@
 'use strict';
 const {fork}=require('node:child_process');
 const workers=new Map(),recent=new Map();
-function open(user,ws,stop){
+const send=(ws,m)=>{if(ws?.readyState===1&&ws.bufferedAmount<1024*1024)ws.send(JSON.stringify(m))};
+function open(user,ws,stop,proof='',resume=false){
   const now=Date.now();
   for(const [k,v] of recent)if(v<now)recent.delete(k);
-  const send=m=>{if(ws.readyState===1&&ws.bufferedAmount<1024*1024)ws.send(JSON.stringify(m))};
-  if(workers.size>=2||workers.has(user)||recent.has(user)){
-    send({event:'end',text:'Two-player preview busy or reconnecting. Wait 20 seconds.'});stop(1013);return;
+  const last=workers.get(user);
+  function reject(text){send(ws,{event:'end',text});stop(1013)}
+  if(resume){
+    if(!last||!proof||last.proof!==proof||last.joining)return reject('The previous sign-in is no longer available. Start a new sign-in.');
+    return last.attach(ws,stop);
   }
+  if(workers.size>=2||last||recent.has(user))return reject('A session is active or the two-player preview is busy. Close the other session before retrying.');
   recent.set(user,now+20000);
-  const child=fork(__dirname+'/player.js',[],{silent:true,env:{NODE_ENV:'production',PATH:process.env.PATH},execArgv:['--max-old-space-size=448'],stdio:['ignore','ignore','ignore','ipc']});
-  workers.set(user,child);
-  let halted=false,deadline,last=0,n=0;
-  function limit(ms){clearTimeout(deadline);deadline=setTimeout(()=>{send({event:'end',text:'Session expired.'});close();stop(1000)},ms)}
-  function close(){
-    if(halted)return;halted=true;clearTimeout(deadline);
-    if(workers.get(user)===child)workers.delete(user);
-    child.kill('SIGKILL');
+  const child=fork(__dirname+'/player.js',[],{env:{NODE_ENV:'production',PATH:process.env.PATH},execArgv:['--max-old-space-size=448'],stdio:['ignore','ignore','ignore','ipc']});
+  const state={proof,joining:false,attach};
+  workers.set(user,state);
+  let halted=false,deadline,grace,latest,current,terminate;
+  function limit(ms){clearTimeout(deadline);deadline=setTimeout(()=>end('Session expired.'),ms)}
+  function end(text){
+    if(halted)return;halted=true;
+    clearTimeout(deadline);clearTimeout(grace);workers.delete(user);
+    if(text)send(current,{event:'end',text});
+    latest=null;child.kill('SIGKILL');terminate?.(1000);
   }
-  ws.once('close',close);ws.once('error',close);
-  child.once('error',()=>{close();stop(1011)});
-  child.once('exit',()=>{if(!halted){close();stop(1000)}});
+  function attach(socket,finish){
+    const old=current;
+    current=socket;terminate=finish;clearTimeout(grace);
+    if(old&&old!==socket)old.close(1000);
+    function detach(){
+      if(halted||current!==socket)return;
+      current=null;terminate=null;
+      if(state.joining||!proof)return end();
+      grace=setTimeout(()=>end(),150000);
+    }
+    socket.once('close',detach);socket.once('error',detach);
+    if(latest)send(current,latest);
+    let lastTime=0,n=0;
+    return function receive(data,binary){
+      if(halted||current!==socket)return;
+      if(Date.now()-lastTime>=1000){lastTime=Date.now();n=0}
+      if(binary||data.length>300||++n>40)return end();
+      try{
+        const m=JSON.parse(data);
+        if(m.action==='cancel')return end();
+        if(m.action==='join'){
+          if(latest?.event!=='profile'||state.joining)return;
+          state.joining=true;latest=null;limit(60000);
+        }else if(!state.joining||!['move','slot','dig','use','transfer','respawn'].includes(m.action))return end();
+        if(child.connected)child.send(m);
+      }catch{end()}
+    };
+  }
+  child.once('error',()=>end('Session process unavailable.'));
+  child.once('exit',()=>end('The Java session ended.'));
   child.on('message',m=>{
     if(halted)return;
-    if(m.event==='profile')limit(90000);
+    if(m.event==='end')return end(m.text);
+    if(!state.joining&&['device','profile','progress'].includes(m.event))latest=m;
+    if(m.event==='profile')limit(5*60000);
     if(m.event==='spawn')limit(45*60000);
-    send(m);
+    send(current,m);
   });
   limit(10*60000);
-  return function receive(data,binary){
-    if(halted)return;
-    if(Date.now()-last>=1000){last=Date.now();n=0}
-    if(binary||data.length>300||++n>40){close();return stop(1008)}
-    try{
-      const m=JSON.parse(data);
-      if(!['move','join','slot','dig','use','transfer','respawn'].includes(m.action))throw Error();
-      if(child.connected)child.send(m);
-    }catch{close();stop(1008)}
-  };
+  return attach(ws,stop);
 }
 module.exports={open};
