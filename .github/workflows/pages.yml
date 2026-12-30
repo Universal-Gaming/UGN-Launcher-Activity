@@ -21,10 +21,11 @@ jobs:
       - name: Bundle the Discord client locally
         run: |
           npm install --ignore-scripts --no-save --no-audit --no-fund @discord/embedded-app-sdk@2.5.0 esbuild@0.25.12
+          node --test test/*.mjs
           mkdir dist
           cp -R public/. dist/
-          ./node_modules/.bin/esbuild src/activity.js --bundle --format=esm --target=es2022 --outfile=dist/activity.js --minify
-          node --check dist/activity.js
+          ./node_modules/.bin/esbuild src/activity.js --bundle --format=esm --target=es2022 --outfile=dist/activity-identity-v1.js --minify
+          node --check dist/activity-identity-v1.js
           test -s dist/index.html
           test -s dist/launcher.png
           printf '{"app":"1587945360205152270","revision":"%s"}\n' "$GITHUB_SHA" > dist/health.json
