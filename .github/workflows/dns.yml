@@ -27,3 +27,15 @@ jobs:
             sleep 15
           done
           exit 1
+      - name: Verify Launcher API and Gateway records
+        run: |
+          set -eu
+          dig +short SRV _minecraft._tcp.play.universalgaming.us
+          dig +short A play.universalgaming.us
+          for name in api.launcher.universalgaming.us gateway.launcher.universalgaming.us; do
+            for ns in $(dig +short NS universalgaming.us) 1.1.1.1 8.8.8.8; do
+              addr=$(dig +time=4 +tries=2 +short @"$ns" "$name" A)
+              echo "$ns $name $addr"
+              test "$addr" = 37.230.138.163
+            done
+          done
