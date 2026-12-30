@@ -1,0 +1,29 @@
+name: Verify Activity DNS
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/dns.yml']
+    branches: [main]
+permissions: {}
+jobs:
+  dns:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the Activity alias and resolution
+        shell: bash
+        run: |
+          set -eu
+          name=activity.launcher.universalgaming.us
+          expected=universal-gaming.github.io.
+          for ns in $(dig +short NS universalgaming.us) 1.1.1.1 8.8.8.8; do
+            echo "Checking $ns"
+            dig +time=3 +tries=1 @"$ns" "$name" CNAME +noall +comments +answer +authority || true
+          done
+          for i in {1..6}; do
+            alias=$(dig +short "$name" CNAME | tr '[:upper:]' '[:lower:]')
+            echo "Runner resolver returned $alias"
+            if [[ "$alias" == "$expected" ]] && getent ahostsv4 "$name"; then exit 0; fi
+            sleep 15
+          done
+          exit 1
