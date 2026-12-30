@@ -26,6 +26,7 @@ jobs:
           cp -R public/. dist/
           ./node_modules/.bin/esbuild src/activity.js --bundle --format=esm --target=es2022 --outfile=dist/activity-identity-v1.js --minify
           node --check dist/activity-identity-v1.js
+          cp src/compat.js dist/activity.js
           test -s dist/index.html
           test -s dist/launcher.png
           printf '{"app":"1587945360205152270","revision":"%s"}\n' "$GITHUB_SHA" > dist/health.json
