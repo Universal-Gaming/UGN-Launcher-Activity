@@ -4,13 +4,13 @@
 #ready:after{content:'+';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:white;pointer-events:none;font-size:26px;text-shadow:0 1px 3px black}
 #bar{position:relative;display:flex;align-items:center;gap:12px;justify-content:space-between;background:#080c21de;padding:10px 15px;font-size:14px}
 #bar p{margin:0;color:#e5f4ff;overflow-wrap:anywhere}
-#authbox,#startGame,#again{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center}
+#authbox,#again{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center}
 #authbox{width:min(92%,430px);padding:22px;background:#111b35;border:1px solid #3d507f;border-radius:22px;max-height:73%;overflow:auto}
 #mscode{font:bold 26px monospace;letter-spacing:.12em;display:block;color:#98f7ea;margin:15px 0;user-select:text}
 #pad{position:absolute;bottom:0;width:100%;display:flex;pointer-events:none;justify-content:space-between;align-items:end;padding:12px;background:linear-gradient(transparent,#060a23a8)}
 #pad div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;pointer-events:auto;touch-action:none}
 #session button{background:#182846de;border:1px solid #91bae3;color:white;padding:9px 12px;min-height:40px;font-size:14px;touch-action:none}
-#session button:active,#session #startGame,#session #openMs,#play{background:#8beada;color:#071329}
+#session button:active,#session #openMs,#play{background:#8beada;color:#071329}
 #pad div:last-child{grid-template-columns:1fr 1fr}
 #hud{color:#95f8e3;font-size:13px}
 #menu button{margin:3px 0}

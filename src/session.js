@@ -4,7 +4,7 @@ const controls=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','ControlLeft'];
 import {remember as record,forget,previous} from './recovery.mjs';
 export async function join(token,sdk,user,prior){
  const id=prior?.id||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
- let joined=false,ack=!!prior,attempts=0,retry;
+ let verifiedName='',joined=false,ack=!!prior,attempts=0,retry;
  function remember(){record(user,id)}
 
  const panel=el('session'),note=el('note'),canvas=el('world'),keys=new Set();
@@ -12,7 +12,7 @@ export async function join(token,sdk,user,prior){
  const text=s=>note.textContent=s;
  let ws,display,timer,yaw=0,pitch=0,closed=false,playing=false,slot=0,drag,expired=false;
  panel.hidden=false;el('menu').hidden=true;el('ready').hidden=true;el('authbox').hidden=true;
- el('pad').hidden=true;el('hud').textContent='';el('again').hidden=true;el('startGame').hidden=true;
+ el('pad').hidden=true;el('hud').textContent='';el('again').hidden=true;
  text(prior?'Restoring your Microsoft sign-in…':'Requesting a private UGN session…');
  const send=m=>{if(ws?.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m))};
  const action=action=>send({action});
@@ -23,7 +23,7 @@ export async function join(token,sdk,user,prior){
    if(preserve)remember();else{forget(id);action('cancel')}
    abort.abort();clearInterval(timer);clearTimeout(expired);keys.clear();
    ws?.close();display?.close();el('mscode').textContent='';
-   for(const name of ['authbox','startGame','again','ready','pad'])el(name).hidden=true;
+   for(const name of ['authbox','again','ready','pad'])el(name).hidden=true;
    el('hud').textContent='';
    const back=()=>{
      panel.hidden=true;el('menu').hidden=false;problem.hidden=true;
@@ -36,7 +36,7 @@ export async function join(token,sdk,user,prior){
      el('leave').textContent='Close';el('leave').onclick=back;el('back').onclick=back;
    }
    el('message').textContent=msg;el('play').disabled=false;
-   el('play').textContent=previous(user)?'Resume Microsoft sign-in':'Sign in with Microsoft';
+   el('play').textContent=previous(user)?'Resume Microsoft sign-in':'Sign in with Microsoft & play';
  }
  listen(window,'pagehide',e=>{
    if(e.persisted)window.addEventListener('pageshow',()=>location.reload(),{once:true});
@@ -44,11 +44,12 @@ export async function join(token,sdk,user,prior){
  });
  listen(el('leave'),'click',()=>finish('Session closed. Sign in again to reconnect.',false,true));
  listen(el('openMs'),'click',()=>sdk.commands.openExternalLink({url:'https://www.microsoft.com/link'}).catch(()=>text('Open microsoft.com/link in your browser.')));
- listen(el('startGame'),'click',()=>{
-   if(ws?.readyState!==1||joined)return;
+ function launchVerified(){
+   if(closed||joined||!verifiedName||document.hidden||ws?.readyState!==1)return;
    try{display=viewport(canvas)}catch{return finish('Your Discord browser could not start WebGL 2. Try Discord desktop with hardware acceleration enabled.')}
-   joined=true;forget(id);el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')
- });
+   joined=true;forget(id);text('Joining UGN as '+verifiedName+'…');action('join');
+ }
+ listen(window,'pageshow',launchVerified);
  listen(el('again'),'click',()=>action('respawn'));
  listen(el('transfer'),'click',()=>action('transfer'));
  function look(dx,dy){
@@ -71,6 +72,7 @@ export async function join(token,sdk,user,prior){
  listen(document,'visibilitychange',()=>{
    keys.clear();
    if(ack&&!joined&&!closed&&document.hidden)remember();
+   if(!document.hidden)launchVerified();
  });
 
  for(const b of document.querySelectorAll('#pad [data-key]')){
@@ -79,15 +81,17 @@ export async function join(token,sdk,user,prior){
  }
  for(const b of document.querySelectorAll('#pad [data-act]'))listen(b,'click',()=>action(b.dataset.act));
  function update(m){
-   if(['device','progress','profile'].includes(m.event)){ack=true;remember();attempts=0}
+   if(['device','progress','profile'].includes(m.event)){if(joined)return;ack=true;remember();attempts=0}
    switch(m.event){
    case 'progress':
      el('authbox').hidden=true;el('mscode').textContent='';text(m.text);break;
    case 'device':
      el('authbox').hidden=false;el('mscode').textContent=m.code;text('Authorize UGN Rust Launcher on Microsoft’s site.');break;
    case 'profile':
-     el('authbox').hidden=true;el('mscode').textContent='';text('Java profile verified · '+m.name);
-     el('startGame').disabled=false;el('startGame').hidden=false;el('startGame').textContent='Join as '+m.name;break;
+     if(typeof m.name!=='string'||!/^\w{1,16}$/.test(m.name))return finish('Invalid Java profile. Please reconnect.');
+     verifiedName=m.name;el('authbox').hidden=true;el('mscode').textContent='';
+     text('Java profile verified. Return to Discord to play.');
+     launchVerified();break;
    case 'notice':text(m.text);break;
    case 'spawn':
      playing=true;el('ready').hidden=false;el('pad').hidden=false;el('again').hidden=true;
@@ -105,7 +109,7 @@ export async function join(token,sdk,user,prior){
    clearTimeout(expired);
    if(code===1008)return finish('The gateway rejected the session. Close any other Launcher session on this account, then try again. (1008)');
    if(joined||!ack||attempts>=3)return finish('Lost the gateway connection '+(joined?'during play':ack?'while restoring sign-in':'before Microsoft sent a code')+' ('+(code||'network')+').',ack&&!joined);
-   el('startGame').disabled=true;
+   verifiedName='';
    text('Restoring this sign-in. No new Microsoft code is needed.');
    if(document.hidden){
      remember();
