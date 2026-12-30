@@ -25,18 +25,33 @@ export async function join(token,sdk,user,prior){
  text('Requesting a private UGN session…');
  const send=m=>{if(ws?.readyState===1&&ws.bufferedAmount<32768)ws.send(JSON.stringify(m))};
  const action=action=>send({action});
- function finish(msg,preserve=false){
+ const problem=el('problem');
+ problem.hidden=true;
+ function finish(msg,preserve=false,dismiss=false){
    if(closed)return;closed=true;clearTimeout(retry);
    if(preserve)remember();else{pending(null);action('cancel')}
    abort.abort();clearInterval(timer);clearTimeout(expired);keys.clear();
-   ws?.close();display?.close();el('mscode').textContent='';panel.hidden=true;el('menu').hidden=false;
+   ws?.close();display?.close();el('mscode').textContent='';
+   for(const name of ['authbox','startGame','again','ready','pad'])el(name).hidden=true;
+   el('hud').textContent='';
+   const back=()=>{
+     panel.hidden=true;el('menu').hidden=false;problem.hidden=true;
+     el('leave').onclick=null;el('back').onclick=null;el('leave').textContent='Disconnect';
+   };
+   if(dismiss)back();
+   else{
+     text('Launcher · Sign-in status');
+     el('failure').textContent=msg;problem.hidden=false;
+     el('leave').textContent='Close';el('leave').onclick=back;el('back').onclick=back;
+   }
    el('message').textContent=msg;el('play').disabled=false;
  }
- listen(window,'pagehide',()=>finish('Disconnected.',ack&&!joined));
- listen(el('leave'),'click',()=>finish('Session closed. Sign in again to reconnect.'));
+ listen(window,'pagehide',()=>finish('Disconnected.',ack&&!joined,true));
+ listen(el('leave'),'click',()=>finish('Session closed. Sign in again to reconnect.',false,true));
  listen(el('openMs'),'click',()=>sdk.commands.openExternalLink({url:'https://www.microsoft.com/link'}).catch(()=>text('Open microsoft.com/link in your browser.')));
  listen(el('startGame'),'click',()=>{
    if(ws?.readyState!==1||joined)return;
+   try{display=viewport(canvas)}catch{return finish('Your Discord browser could not start WebGL 2. Try Discord desktop with hardware acceleration enabled.')}
    joined=true;pending(null);el('startGame').hidden=true;action('join');text('Entering the UGN lobby…')
  });
  listen(el('again'),'click',()=>action('respawn'));
@@ -87,13 +102,14 @@ export async function join(token,sdk,user,prior){
      display.state(m.p,m.actors);slot=m.slot;
      el('hud').textContent='HP '+m.hp+'  ·  Food '+m.food+'  ·  '+(slot+1)+' '+m.hand+'  ·  Nearby '+m.near;break;
    case 'death':playing=false;keys.clear();el('again').hidden=false;text('You died.');break;
-   case 'end':finish(m.text);break;
+   case 'end':finish(!ack&&m.text?.startsWith('Microsoft sign-in failed')?'Microsoft did not issue a code to the Gateway. Try again in a minute. (MS01)':m.text);break;
    }
  }
- function retryConnection(){
+ function retryConnection(code){
    if(closed)return;
    clearTimeout(expired);
-   if(joined||!ack||attempts>=3)return finish('Connection lost. Reopen the Activity to retry.');
+   if(code===1008)return finish('The gateway rejected the session. Close any other Launcher session on this account, then try again. (1008)');
+   if(joined||!ack||attempts>=3)return finish('Lost the gateway connection '+(joined?'during play':ack?'while restoring sign-in':'before Microsoft sent a code')+' ('+(code||'network')+').');
    el('startGame').disabled=true;
    text('Restoring this sign-in. No new Microsoft code is needed.');
    const delay=[1000,3500,8500][attempts++];
@@ -102,8 +118,9 @@ export async function join(token,sdk,user,prior){
  async function connect(resume){
    if(closed)return;
    try{
-     const r=await fetch('/.proxy/api/v1/tickets',{method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.any([abort.signal,AbortSignal.timeout(9000)]),cache:'no-store',redirect:'error'});
-     if(!r.ok)return finish('Could not issue a ticket. Wait a minute and reopen the Activity.',resume);
+     const r=await fetch('/.proxy/api/v1/tickets',{method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(10000),cache:'no-store',redirect:'error'});
+     if(closed)return;
+     if(!r.ok)return finish(r.status===429?'Too many sign-in attempts. Wait one minute before retrying. (429)':'Discord session ticket failed ('+r.status+'). Reopen the Activity and sign in to Discord again.',resume);
      const {ticket}=await r.json();if(closed)return;
      const socket=ws=new WebSocket('wss://'+location.host+'/.proxy/gateway/v1/play');
      socket.onopen=()=>{
@@ -113,11 +130,10 @@ export async function join(token,sdk,user,prior){
      };
      expired=setTimeout(()=>socket.close(),45000);
      socket.onmessage=e=>{if(!closed&&socket===ws){clearTimeout(expired);try{update(JSON.parse(e.data))}catch{finish('Unable to display the session.')}}};
-     socket.onclose=()=>{if(socket===ws)retryConnection()};
+     socket.onclose=e=>{if(socket===ws)retryConnection(e?.code)};
    }catch{retryConnection()}
  }
  try{
-   display=viewport(canvas);
    await connect(!!prior);
    if(closed)return;
    timer=setInterval(()=>{

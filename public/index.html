@@ -21,18 +21,19 @@ button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}
 </dl>
 <button id="login" hidden>Sign in with Discord</button><button id="retry">Check again</button>
 <button id="play" hidden>Sign in with Microsoft</button>
-<small>Universal SMP · Two-player preview. Requires Java Edition. UGN’s gateway handles temporary account tokens in memory during play. Disconnect ends your session. Interrupted sign-ins can resume for 2½ minutes. Only enter passwords on Microsoft’s site.</small>
+<small>Universal SMP · Preview 5. Requires Java Edition. UGN’s gateway handles temporary account tokens in memory during play. Disconnect ends your session. Interrupted sign-ins can resume for 2½ minutes. Only enter passwords on Microsoft’s site.</small>
 <small>Desktop · WASD moves, drag or arrow keys look, Space jumps, 1–9 selects a slot. You’ll join your live world. Changes to blocks and inventory persist.</small>
 <noscript>Enable JavaScript to run the connection test.</noscript>
 </main>
 <section id="session" hidden>
 <div id="ready" hidden><canvas id="world"></canvas></div>
 <div id="bar"><div><p id="note" role="status"></p><div id="hud"></div></div><button id="leave">Disconnect</button></div>
-<div id="authbox" hidden>Open <strong>microsoft.com/link</strong> and enter this one-time code.
+<div id="problem" hidden role="alert"><h2>Session stopped</h2><p id="failure"></p><button id="back">Back to Launcher</button></div>
+<div id="authbox"  hidden>Open <strong>microsoft.com/link</strong> and enter this one-time code.
 <code id="mscode"></code><button id="openMs">Open Microsoft</button>
 <small>Keep Discord open here. Enter this code at www.microsoft.com/link on your PC. Never share this code. Approve only your own UGN Rust Launcher request, then return here and select Join.</small></div>
 <button id="startGame" hidden>Join</button><button id="again" hidden>Respawn</button>
 <div id="pad" hidden><div><span></span><button data-key="KeyW">↑</button><span></span><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
 <div><button id="transfer">SMP</button><button data-key="Space">Jump</button><button data-act="dig">Dig</button><button data-act="use">Use</button></div></div>
 </section>
-<script type="module" src="./activity-play-v4.js"></script></body></html>
+<script type="module" src="./activity-play-v5.js"></script></body></html>

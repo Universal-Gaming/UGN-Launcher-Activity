@@ -16,3 +16,7 @@
 #menu button{margin:3px 0}
 #menu #play{display:block;width:100%;margin:10px 0}
 @media(max-width:450px){#pad{padding:6px}#session #pad button{padding:8px;font-size:12px}#bar{font-size:12px}}
+
+#problem{margin:clamp(15px,12vh,120px) auto 0;padding:22px;width:min(92%,430px);border:1px solid #5c5887;background:#101933;border-radius:20px;text-align:center}
+#problem h2{margin:0 0 12px;color:#ffd2ae;font-size:22px}
+#session #back{background:#8beada;color:#071329}
