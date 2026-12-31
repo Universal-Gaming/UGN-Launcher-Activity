@@ -12,7 +12,7 @@ const {join}=await import('data:text/javascript;base64,'+Buffer.from(result.outp
 
 async function open(t,hidden){
   const nodes=new Map(),actions=[];
-  const node=id=>{if(!nodes.has(id))nodes.set(id,Object.assign(new EventTarget(),{replaceChildren(){}}));return nodes.get(id)};
+  const node=id=>{if(!nodes.has(id))nodes.set(id,Object.assign(new EventTarget(),{replaceChildren(){},setAttribute(){}}));return nodes.get(id)};
   let socket;
   const globals={
     window:new EventTarget(),location:{host:'example.test'},

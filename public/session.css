@@ -78,3 +78,13 @@
 #pack #items button:active,#pack #recipes button:enabled:active{color:#031725;background:#97eeef}
 #session:has(#pack:not([hidden])) #pad{visibility:hidden}
 @media(max-height:360px) and (min-width:540px){#pad #actions{grid-template-columns:repeat(3,54px)}#pad #actions button{font-size:11px}#slots{left:calc(50% - 27px);width:calc(100% - 2 * var(--side) - 300px)}}
+#quickMove{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin-top:8px;padding-top:8px;border-top:1px solid #455882}
+#quickMove button{padding:0;background:#14425a;border-color:#69ebff;border-radius:9px}
+#pack #filterRecipes{align-self:flex-start;min-height:40px;margin:0 0 7px;padding:5px 12px}
+#recipes button:disabled{opacity:1;color:#b2bcd6;background:#111931;border-color:#344266}
+#recipes span span{display:inline-block;margin:3px 6px 2px 0;padding:3px 6px;border-radius:5px;font-size:12px}
+#recipes span.short{color:#ffc5aa;background:#532e32}
+#recipes span.enough{color:#8dffe5;background:#10474d}
+#pad #strike{background:linear-gradient(90deg,#983453 50%,#332441 50%) 0 0/200% 100%}
+#bar #rematch{background:#643c98}
+@media(max-height:390px){#kitTop button,#pack #filterRecipes{min-height:34px}#quickMove{padding-top:3px;margin-top:3px}#itemNote{margin:4px 0}}

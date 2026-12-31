@@ -1,3 +1,4 @@
+import {swing} from './workbench.mjs';
 import {bag} from './bag.js';
 import kit from '../gateway/session/kit.cjs';
 import {viewport} from './view.js';
@@ -55,9 +56,10 @@ export function practice(){
      if(dist>3||along<0||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.53||Math.abs(y+1.62+along*Math.tan(pitch)-1.15)>.58){
        el('note').textContent='Aim at the pink drone within three blocks.';return
      }
-     lastHit=now;
+     lastHit=now;swing();
      const damage=({wooden_sword:4,stone_sword:5,iron_sword:6})[slots[27+slot]?.name]||1;
      hp=Math.max(0,hp-damage);
+     if(!hp)el('rematch').hidden=false;
      el('note').textContent=hp?'Drone · '+hp+' / 12 HP':'Drone cleared · Head for the gate.';
      return;
    }
@@ -97,10 +99,17 @@ export function practice(){
    raf=requestAnimationFrame(step)
  }
  function exit(){
-   pack.clear();abort.abort();cancelAnimationFrame(raf);display.close();input.reset();
+   el('rematch').hidden=true;pack.clear();abort.abort();cancelAnimationFrame(raf);display.close();input.reset();
    for(const id of ['session','ready','pad'])el(id).hidden=true;
    el('menu').hidden=false;el('leave').textContent='Disconnect';el('hud').textContent='';
  }
+ function rematch(){
+   if(hp||pack.open)return;
+   input.reset();hp=12;lastHit=-Infinity;reset();el('rematch').hidden=true;
+   el('note').textContent='New round · Drone 12 / 12 HP'
+ }
+ listen(el('rematch'),'click',rematch);
+ listen(window,'keydown',e=>{if(e.code==='KeyT'&&!e.repeat)rematch()});
  listen(el('leave'),'click',exit);listen(window,'pagehide',exit);
  listen(window,'keydown',e=>{if(e.code==='Escape'&&!e.defaultPrevented)exit()});
  raf=requestAnimationFrame(step)

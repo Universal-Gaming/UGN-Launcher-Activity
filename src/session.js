@@ -1,3 +1,4 @@
+import {swing} from './workbench.mjs';
 import {bag} from './bag.js';
 import {viewport} from './view.js';
 const el=id=>document.getElementById(id);
@@ -79,7 +80,7 @@ export async function join(token,sdk,user,prior){
      text('Java profile verified. Return to Discord to play.');
      launchVerified();break;
    case 'bag':kitReady=true;pack.update(m);break;
-   case 'feedback':pack.feedback(m.text);break;
+   case 'feedback':if(m.text==='Swing sent')swing();pack.feedback(m.text);break;
    case 'notice':text(m.text);break;
    case 'spawn':
      input.reset();playing=true;el('transfer').hidden=false;el('ready').hidden=false;el('pad').hidden=false;el('again').hidden=true;
