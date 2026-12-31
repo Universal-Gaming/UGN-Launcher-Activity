@@ -35,6 +35,11 @@ test('Xbox device proof reaches XSTS and provider response stays private',async(
  },mca:{getAccessToken:async()=>{throw Error('403 Forbidden private provider body')}}};
  const result=await authorize(flow,()=>{},()=>true);
  assert.deepEqual(seen,{userToken:'user',deviceToken:'device'});
- assert.match(result.error,/Minecraft Services sign-in failed \(HTTP 403\)/);
+ assert.match(result.error,/HTTP 403 DENIED/);
  assert.ok(!result.error.includes('private'));
+ for(const [body,expected] of [['Invalid app registration','APP'],['<!DOCTYPE html>','WEB']]){
+   flow.mca.getAccessToken=async()=>{throw Error('403 Forbidden '+body+' sensitive')};
+   const {error}=await authorize(flow,()=>{},()=>true);
+   assert.ok(error.includes('HTTP 403 '+expected+'.'));assert.ok(!error.includes('sensitive'));
+ }
 });

@@ -28,7 +28,7 @@ function open(user,ws,stop,proof='',resume=false){
     if(m.event==='map'&&!world){world=true;log('world data')}
     if(m.event==='notice'&&m.text==='Requested Universal SMP'){transferred=true;log('SMP requested')}
     if(m.event==='notice'&&m.text==='Connecting to UGN…')log('joining UGN');
-    if(m.event==='end')log('session ended '+(m.text?.match(/HTTP [45][0-9][0-9]/)?.[0]||''));
+    if(m.event==='end')log('session ended '+(m.text?.match(/HTTP [45][0-9][0-9](?: APP| WEB| DENIED)?/)?.[0]||''));
   });
   child.once('exit',()=>log('worker stopped'));
   const state={proof,joining:false,attach};

@@ -30,6 +30,12 @@ async function authorize(flow,send,licensed,get=fetch){
   }catch(err){
     // Prismarine errors may include the entire provider response. Keep only the HTTP status.
     const status=/^([45]\d{2}) /.exec(err?.message)?.[1];
+    if(stage==='Minecraft Services sign-in'&&status==='403'){
+      const body=err.message.slice(0,16384);
+      const reason=/invalid app registration|aka\.ms\/AppRegInfo|invalid application registration/i.test(body)?'APP':/<!doctype html|<html[ >]/i.test(body)?'WEB':'DENIED';
+      const message={APP:'Minecraft rejected the application registration. Verify the approved UGN client ID.',WEB:'The Gateway received a web access block instead of a Minecraft sign-in response.',DENIED:'Minecraft Services denied this request without a recognized registration error.'};
+      return {error:'Minecraft Services HTTP 403 '+reason+'. '+message[reason]+' Microsoft approval succeeded.'};
+    }
     const detail=status?' (HTTP '+status+')':err?.name==='TimeoutError'?' (timeout)':err?.message==='fetch failed'?' (network)':'';
     return {error:stage+' failed'+detail+'. '+(stage==='Microsoft sign-in'?'The code may have expired or been declined.':'Microsoft approval completed. Check the account and service status.')};
   }
