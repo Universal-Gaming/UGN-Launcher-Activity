@@ -47,6 +47,8 @@ function play(session,send,exit){
     connect(client){client.setSocket(net.connect(25565,'37.230.138.163'))}
   });
   let spawned=false,lastMap='',stamp=0,lastAction=0,lastInput=0,first=true,lastTransfer=0;
+  const kit=require('./kit.cjs').operations(bot,send);
+  let nextBag=0;
   const inputs=['forward','back','left','right','jump','sneak','sprint'];
   bot.on('error',()=>exit('Connection failed. Check Java multiplayer access.'));
   bot.on('kicked',()=>exit('UGN declined the login or disconnected the session.'));
@@ -55,7 +57,7 @@ function play(session,send,exit){
   bot.on('respawn',()=>{spawned=false;lastMap=''});
   function transfer(){if(spawned&&Date.now()-lastTransfer>5000){lastTransfer=Date.now();bot.chat('/server universal-smp');send({event:'notice',text:'Requested Universal SMP'})}}
   bot.on('spawn',()=>{
-    spawned=true;lastMap='';
+    spawned=true;lastMap='';nextBag=0;
     send({event:'spawn',name:bot.username,yaw:bot.entity.yaw,pitch:bot.entity.pitch});
     if(first){first=false;setTimeout(transfer,1600)}
   });
@@ -70,6 +72,7 @@ function play(session,send,exit){
       const blocks=map(bot,at);lastMap=tag;stamp=now;
       send({event:'map',blocks});
     }else if(tag!==lastMap)return;
+    if(now>=nextBag){kit.snapshot(nextBag===0);nextBag=now+350}
     const actors=[];
     for(const e of Object.values(bot.entities)){
       if(e===bot.entity||!e.position||e.position.distanceTo(pos)>11||e.isValid===false||!['player','mob','animal','hostile','passive'].includes(e.type))continue;
@@ -89,6 +92,12 @@ function play(session,send,exit){
       bot.look(m.yaw%(Math.PI*2),Math.max(-1.55,Math.min(1.55,m.pitch)),true).catch(()=>{});
       return;
     }
+    if(kit.busy)return;
+    if(['attack','craft','swap'].includes(m.action)){
+      if(m.action!=='attack'&&Date.now()-lastAction<200)return send({event:'feedback',text:'Wait a moment and try again.'});
+      lastAction=Date.now();
+      kit.perform(m).catch(()=>send({event:'feedback',text:'Action unavailable.'}));return;
+    }
     if(Date.now()-lastAction<200)return;
     lastAction=Date.now();
     if(m.action==='transfer')transfer();
@@ -99,7 +108,12 @@ function play(session,send,exit){
     }
     if(m.action==='use'){
       const b=bot.blockAtCursor(4);
-      if(b)bot.activateBlock(b).catch(()=>{});else bot.activateItem();
+      if(b?.name==='crafting_table'){kit.snapshot(true);send({event:'feedback',text:'Open Bag → Craft while aiming here.'})}
+      else if(b&&bot.heldItem?.name==='crafting_table'){
+        const up=b.position.offset(0,1,0).minus(b.position);
+        bot.placeBlock(b,up).catch(()=>send({event:'feedback',text:'Cannot place a table here.'}));
+      }
+      else if(b)bot.activateBlock(b).catch(()=>{});else bot.activateItem();
     }
   };
 }

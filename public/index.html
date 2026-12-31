@@ -6,7 +6,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 8% 85%,#311456,transparent 57%),radial-gradient(ellipse at 100% 10%,#053254,transparent 60%),#07091b;color:#f4f7ff;font:16px/1.55 system-ui,sans-serif;display:grid;place-items:center;min-height:100svh;padding:24px}
 main{width:min(100%,550px);padding:clamp(20px,5vw,44px);background:#0a1025ed;border:1px solid #3d4765;border-radius:26px;box-shadow:0 30px 90px #03051177}header{display:flex;align-items:center;gap:16px;color:#81edff;font-size:12px;letter-spacing:.18em;font-weight:750}img{border-radius:16px;width:68px;height:68px}h1{font-size:clamp(30px,7vw,48px);line-height:1.05;letter-spacing:-.045em;margin:28px 0 12px}p{color:#bbc9e4;margin:0 0 24px}dl{margin:0 0 26px}dl div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid #29334f;padding:14px 0;font-size:14px}dd{margin:0;color:#c3c4ff;text-align:right}dd.ok{color:#6debd0}dd.bad{color:#ffbd94}button{border:0;border-radius:12px;padding:13px 22px;font:inherit;font-weight:700;background:#83e9ff;color:#071329;cursor:pointer}button:hover{background:#b0f3ff}button:focus-visible{outline:3px solid white;outline-offset:4px}@media(max-height:470px){main{padding:16px}h1{margin-top:10px}img{width:42px;height:42px}p,dl{margin-bottom:10px}dl div{padding:7px 0}}
-button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}button+button{background:transparent;color:#b6c8eb}button+button:hover{background:#202946}small{display:block;margin-top:16px;color:#aab9d6}button[hidden]{display:none}</style><link rel="stylesheet" href="./session.css?v=8"></head><body><main id="menu">
+button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}button+button{background:transparent;color:#b6c8eb}button+button:hover{background:#202946}small{display:block;margin-top:16px;color:#aab9d6}button[hidden]{display:none}</style><link rel="stylesheet" href="./session.css?v=9"></head><body><main id="menu">
 <header><img src="./launcher.png" alt="">UGN STUDIOS &nbsp; / &nbsp; DISCORD ACTIVITY</header>
 <h1>UGN Launcher</h1>
 
@@ -22,8 +22,8 @@ button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}
 <button id="login" hidden>Sign in with Discord</button><button id="retry">Check again</button>
 <button id="play" hidden>Sign in with Microsoft &amp; play</button>
 <button id="practice">Practice controls</button>
-<small>Universal SMP · Preview 8. After Java Edition verification, you’ll automatically join the live server. UGN’s gateway handles temporary account tokens in memory during play. Disconnect ends your session. Interrupted sign-ins can resume for 2½ minutes. Only enter passwords on Microsoft’s site.</small>
-<small>Practice is local and never changes your SMP inventory. Drag to look. Hold the stick to move. Desktop · WASD moves, drag or arrow keys look, Space jumps, 1–9 selects a slot. Hold Shift to sneak or Ctrl to sprint. Q digs and F uses. You’ll join your live world. Changes to blocks and inventory persist.</small>
+<small>Universal SMP · Preview 9. After Java Edition verification, you’ll automatically join the live server. UGN’s gateway handles temporary account tokens in memory during play. Disconnect ends your session. Interrupted sign-ins can resume for 2½ minutes. Only enter passwords on Microsoft’s site.</small>
+<small>Practice with a training drone and starter materials. Your practice bag resets on exit and never changes your SMP inventory. Drag to look. Hold the stick to move. Desktop · WASD moves, drag or arrow keys look, Space jumps, 1–9 selects a slot. Hold Shift to sneak or Ctrl to sprint. E opens the bag, R attacks, Q digs and F uses. You’ll join your live world. Changes to blocks and inventory persist.</small>
 <noscript>Enable JavaScript to run the connection test.</noscript>
 </main>
 <section id="session" hidden>
@@ -36,8 +36,12 @@ button:disabled{opacity:.55;cursor:wait}dd{overflow-wrap:anywhere;max-width:62%}
 <button id="again" hidden>Respawn</button>
 <div id="pad" hidden>
 <div id="stick" aria-label="Move"><span id="knob"></span></div>
-<div id="actions"><button data-key="ShiftLeft">Sneak</button><button data-key="ControlLeft">Sprint</button><button data-act="dig">Dig</button><button data-act="use">Use</button><button data-key="Space" id="jump">Jump</button></div>
+<div id="actions"><button id="bag">Bag</button><button data-act="attack" id="strike">Attack</button><button data-key="ShiftLeft">Sneak</button><button data-key="ControlLeft">Sprint</button><button data-act="dig">Dig</button><button data-act="use">Use</button><button data-key="Space" id="jump">Jump</button></div>
 <div id="slots" role="group" aria-label="Hotbar"><button aria-label="Slot 1">1</button><button aria-label="Slot 2">2</button><button aria-label="Slot 3">3</button><button aria-label="Slot 4">4</button><button aria-label="Slot 5">5</button><button aria-label="Slot 6">6</button><button aria-label="Slot 7">7</button><button aria-label="Slot 8">8</button><button aria-label="Slot 9">9</button></div>
 </div>
+<div id="pack" role="dialog" aria-modal="true" aria-labelledby="packTitle" hidden>
+<div id="kitBox"><div id="kitTop"><b id="packTitle">Inventory</b><button id="itemsTab">Items</button><button id="craftTab">Craft</button><button id="closeBag" aria-label="Close bag">✕</button></div>
+<p id="itemNote" role="status"></p><div id="items"></div><div id="recipes" hidden></div></div>
+</div>
 </section>
-<script type="module" src="./activity-play-v8.js"></script></body></html>
+<script type="module" src="./activity-play-v9.js"></script></body></html>

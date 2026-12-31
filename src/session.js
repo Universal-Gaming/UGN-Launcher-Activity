@@ -1,10 +1,11 @@
+import {bag} from './bag.js';
 import {viewport} from './view.js';
 const el=id=>document.getElementById(id);
 import {controls} from './controls.mjs';
 import {remember as record,forget,previous} from './recovery.mjs';
 export async function join(token,sdk,user,prior){
  const id=prior?.id||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
- let verifiedName='',joined=false,ack=!!prior,attempts=0,retry;
+ let kitReady=false,verifiedName='',joined=false,ack=!!prior,attempts=0,retry;
  function remember(){record(user,id)}
 
  const panel=el('session'),note=el('note'),canvas=el('world');
@@ -21,7 +22,7 @@ export async function join(token,sdk,user,prior){
  function finish(msg,preserve=false,dismiss=false){
    if(closed)return;closed=true;clearTimeout(retry);
    if(preserve)remember();else{forget(id);action('cancel')}
-   abort.abort();clearInterval(timer);clearTimeout(expired);input.reset();
+   abort.abort();clearInterval(timer);clearTimeout(expired);input.reset();pack.clear();
    ws?.close();display?.close();el('mscode').textContent='';
    for(const name of ['transfer','authbox','again','ready','pad'])el(name).hidden=true;
    el('hud').textContent='';
@@ -56,9 +57,11 @@ export async function join(token,sdk,user,prior){
    yaw-=dx*.005;pitch=Math.max(-1.54,Math.min(1.54,pitch-dy*.005));display?.look(yaw,pitch)
  }
  const motion=keys=>send({action:'move',keys,yaw,pitch});
- const input=controls(listen,canvas,()=>playing&&!closed,look,slot=>send({action:'slot',slot}),act=>{
+ const input=controls(listen,canvas,()=>playing&&!closed&&!pack.open,look,slot=>send({action:'slot',slot}),act=>{
+   if(act==='attack'&&!kitReady)return text('Waiting for Gateway inventory and combat support.');
    motion(input.read(0));action(act)
  },()=>motion(0));
+ const pack=bag(listen,send,()=>input.reset());
  listen(document,'visibilitychange',()=>{
    if(ack&&!joined&&!closed&&document.hidden)remember();
    if(!document.hidden)launchVerified();
@@ -75,6 +78,8 @@ export async function join(token,sdk,user,prior){
      verifiedName=m.name;el('authbox').hidden=true;el('mscode').textContent='';
      text('Java profile verified. Return to Discord to play.');
      launchVerified();break;
+   case 'bag':kitReady=true;pack.update(m);break;
+   case 'feedback':pack.feedback(m.text);break;
    case 'notice':text(m.text);break;
    case 'spawn':
      input.reset();playing=true;el('transfer').hidden=false;el('ready').hidden=false;el('pad').hidden=false;el('again').hidden=true;
@@ -83,7 +88,7 @@ export async function join(token,sdk,user,prior){
    case 'state':
      display.state(m.p,m.actors);const slot=m.slot;input.highlight(slot);
      el('hud').textContent='HP '+m.hp+'  ·  Food '+m.food+'  ·  '+(slot+1)+' '+m.hand+'  ·  Nearby '+m.near;break;
-   case 'death':playing=false;el('transfer').hidden=true;input.reset();el('pad').hidden=true;el('again').hidden=false;text('You died.');break;
+   case 'death':pack.clear();playing=false;el('transfer').hidden=true;input.reset();el('pad').hidden=true;el('again').hidden=false;text('You died.');break;
    case 'end':finish(!ack&&m.text?.startsWith('Microsoft sign-in failed')?'Microsoft did not issue a code to the Gateway. Try again in a minute. (MS01)':m.text);break;
    }
  }
@@ -126,7 +131,7 @@ export async function join(token,sdk,user,prior){
    if(closed)return;
    timer=setInterval(()=>{
      if(!playing)return;
-     motion(input.read(.08));
+     motion(pack.open?0:input.read(.08));
    },80);
  }catch{finish(display?'Could not contact Launcher services.':'WebGL 2 is unavailable. Enable hardware acceleration and reopen Discord.')}
 }

@@ -1,3 +1,5 @@
+import {bag} from './bag.js';
+import kit from '../gateway/session/kit.cjs';
 import {viewport} from './view.js';
 import {controls} from './controls.mjs';
 
@@ -27,19 +29,52 @@ export function practice(){
  function hint(){
    el('note').textContent='Practice · '+(done?'Gate reached! Use to light it.':barrier?'Jump the orange hurdle or dig nearby.':'Walk through the cyan gate.');
  }
+ let hp=12,lastHit=-Infinity,rev=0,slots=Array(36).fill(null);
+ ['oak_log','cobblestone','iron_ingot','coal','wheat'].forEach((name,i)=>slots[i]={name,count:[8,12,6,8,6][i]});
+ slots[27]={name:'wooden_sword',count:1};
+ function refresh(){pack.update({slots,revision:++rev,table:true})}
+ function transaction(m){
+   if(m.revision!==rev)return;
+   if(m.action==='swap'){
+     const {from,to}=m;
+     [slots[from],slots[to]]=[slots[to],slots[from]];
+   }else{
+     const result=kit.preview(slots,kit.recipes[m.recipe],true);
+     if(!result)return;
+     slots=result;
+   }
+   refresh();
+ }
  function action(a){
+   if(a==='attack'){
+     const now=performance.now();
+     if(now-lastHit<650)return;
+     const dx=-x,dz=.45-z,dist=Math.hypot(dx,dz);
+     const along=-dx*Math.sin(yaw)-dz*Math.cos(yaw);
+     if(!hp){el('note').textContent='Target cleared · Continue to the gate.';return}
+     if(dist>3||along<0||Math.abs(dx*Math.cos(yaw)-dz*Math.sin(yaw))>.53||Math.abs(y+1.62+along*Math.tan(pitch)-1.15)>.58){
+       el('note').textContent='Aim at the pink drone within three blocks.';return
+     }
+     lastHit=now;
+     const damage=({wooden_sword:4,stone_sword:5,iron_sword:6})[slots[27+slot]?.name]||1;
+     hp=Math.max(0,hp-damage);
+     el('note').textContent=hp?'Drone · '+hp+' / 12 HP':'Drone cleared · Head for the gate.';
+     return;
+   }
    if(a==='dig'&&barrier&&Math.abs(x)<2&&Math.abs(z+1)<3&&y<.2){barrier=false;draw();hint()}
    else if(a==='use'&&done){beacon=true;draw();el('note').textContent='Practice complete · Gate lit!'}
    else el('note').textContent=a==='dig'?'Practice · Move closer to the orange hurdle.':'Practice · Reach the gate first.';
  }
  function reset(){x=0;y=0;z=3;v=0;ground=true;done=false;barrier=true;beacon=false;yaw=0;pitch=-.18;draw();hint()}
- const input=controls(listen,canvas,()=>true,(dx,dy)=>{yaw-=dx*.005;pitch=Math.max(-1.54,Math.min(1.54,pitch-dy*.005))},
+ const input=controls(listen,canvas,()=>!pack.open,(dx,dy)=>{yaw-=dx*.005;pitch=Math.max(-1.54,Math.min(1.54,pitch-dy*.005))},
     i=>{slot=i;draw()},action,()=>{});
- input.highlight(0);reset();
+ const pack=bag(listen,transaction,()=>input.reset(),true);
+ input.highlight(0);reset();refresh();
+ el('note').textContent='Practice · Attack the drone or open Bag to craft.';
  function step(now){
    const elapsed=Math.max(0,Math.min(.25,(now-prev)/1000));prev=now;
    if(document.hidden){raf=requestAnimationFrame(step);return}
-   const k=input.read(elapsed),f=(k&1?1:0)-(k&2?1:0),r=(k&8?1:0)-(k&4?1:0);
+   const k=pack.open?0:input.read(elapsed),f=(k&1?1:0)-(k&2?1:0),r=(k&8?1:0)-(k&4?1:0);
    const steps=Math.max(1,Math.ceil(elapsed*60)),dt=elapsed/steps;
    for(let n=0;n<steps;n++){
    const speed=k&32?1.4:k&64?5.6:4.3,d=dt*speed/Math.max(1,Math.hypot(f,r));
@@ -54,17 +89,19 @@ export function practice(){
    y=Math.max(floor,y+v*dt);ground=y===floor;if(ground)v=0;
    if(!done&&Math.abs(x)<1.5&&Math.abs(z+7)<.7){done=true;hint()}
    }
-   display.look(yaw,pitch);display.state([x,y,z],[]);
-   const label=(ground?(k&32?'Sneak':k&64?'Sprint':f||r?'Walk':'Ready'):'Jump')+'  ·  Slot '+(slot+1);
+   display.look(yaw,pitch);display.state([x,y,z],hp?[[0,1.15,.45,now-lastHit<160?0xffffff:0xff397c,1,.91,.68],
+     [0,1.22,.81,0x1d153e,.74,.24,.08],[0,1.23,.87,0x8cffff,.43,.11,.05],
+     [0,1.88,.45,0x311637,1.3,.09,.1],[0,1.88,.52,0x37ffce,1.3*hp/12,.09,.1]]:[]);
+   const label=(ground?(k&32?'Sneak':k&64?'Sprint':f||r?'Walk':'Ready'):'Jump')+' · '+(slots[27+slot]?kit.label(slots[27+slot].name):'Empty hand');
    if(el('hud').textContent!==label)el('hud').textContent=label;
    raf=requestAnimationFrame(step)
  }
  function exit(){
-   abort.abort();cancelAnimationFrame(raf);display.close();input.reset();
+   pack.clear();abort.abort();cancelAnimationFrame(raf);display.close();input.reset();
    for(const id of ['session','ready','pad'])el(id).hidden=true;
    el('menu').hidden=false;el('leave').textContent='Disconnect';el('hud').textContent='';
  }
  listen(el('leave'),'click',exit);listen(window,'pagehide',exit);
- listen(window,'keydown',e=>{if(e.code==='Escape')exit()});
+ listen(window,'keydown',e=>{if(e.code==='Escape'&&!e.defaultPrevented)exit()});
  raf=requestAnimationFrame(step)
 }

@@ -24,8 +24,8 @@ jobs:
           node --test test/*.mjs
           mkdir dist
           cp -R public/. dist/
-          ./node_modules/.bin/esbuild src/activity.js --bundle --format=esm --target=es2022 --outfile=dist/activity-play-v8.js --minify
-          node --check dist/activity-play-v8.js
+          ./node_modules/.bin/esbuild src/activity.js --bundle --format=esm --target=es2022 --outfile=dist/activity-play-v9.js --minify
+          node --check dist/activity-play-v9.js
           cp src/compat.js dist/activity.js
           cp node_modules/three/LICENSE dist/THREE-LICENSE.txt
           test -s dist/index.html

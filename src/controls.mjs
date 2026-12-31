@@ -45,6 +45,7 @@ export function controls(listen,canvas,active,look,select,act,stop){
    if(drag?.id!==e.pointerId||!active())return;
    look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY
  });
+ listen(canvas,'contextmenu',e=>{e.preventDefault();if(active()&&e.pointerType==='mouse'&&e.button===2)act('attack')});
  listen(canvas,'wheel',e=>{e.preventDefault();pick(slot+Math.sign(e.deltaY))});
  for(const b of document.querySelectorAll('#pad [data-key]')){
    listen(b,'pointerdown',e=>{if(active()){b.setPointerCapture(e.pointerId);pressed.set(e.pointerId,b.dataset.key)}});
@@ -56,6 +57,7 @@ export function controls(listen,canvas,active,look,select,act,stop){
    if(codes.includes(e.code)||e.code.startsWith('Arrow')){e.preventDefault();keys.add(e.code)}
    if(e.repeat)return;
    if(/^Digit[1-9]$/.test(e.code))pick(+e.code[5]-1);
+   if(e.code==='KeyR')act('attack');
    if(e.code==='KeyF')act('use');if(e.code==='KeyQ')act('dig');
  });
  listen(window,'keyup',e=>keys.delete(e.code));

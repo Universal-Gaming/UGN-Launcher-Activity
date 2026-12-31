@@ -48,3 +48,33 @@
 #session.inDiscord{--top:max(env(safe-area-inset-top),54px)}
 @media(min-width:900px){#session.inDiscord{--top:14px}}
 @media(max-height:430px){#bar p,#hud{-webkit-line-clamp:1}#session #bar{padding:3px 6px}#authbox{top:62%;max-height:65%;padding:9px}#authbox small{margin-top:4px}#mscode{margin:3px}}
+#pad #actions{grid-template-columns:repeat(2,clamp(60px,17vw,82px))}
+#pad #jump{grid-column:span 2}
+#pad #strike{background:#983453;border-color:#ffadc2}
+#pad #bag{background:#1d5267}
+#slots button{white-space:pre-line;line-height:1.12;font-size:11px}
+#pack{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:#050821bf;padding:var(--top) var(--side) var(--bottom);overscroll-behavior:contain}
+#kitBox{border:1px solid #668bc1;width:min(100%,760px);max-height:100%;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(135deg,#152848,#110f2c);border-radius:18px;padding:12px}
+#pack{grid-template-rows:minmax(0,1fr)}
+#kitTop{display:flex;gap:6px;align-items:center}
+#kitTop b{flex:1;font-size:17px}
+#kitTop button{padding:6px 10px}
+#itemNote{font-size:13px;margin:8px 0;line-height:1.35;color:#b0e9ff}
+#items,#recipes{display:grid;overflow-y:auto;gap:5px;grid-template-columns:repeat(9,minmax(0,1fr));overscroll-behavior:contain;touch-action:pan-y}
+#pack button{touch-action:pan-y;cursor:pointer}
+#items button{min-height:60px;line-height:1.12;overflow-wrap:anywhere;padding:3px;font-size:12px;border:1px solid #455882;border-radius:9px}
+#items strong,#recipes span{display:block;font-size:11px;color:#91d5f8;margin-top:3px;font-weight:500}
+#items button:nth-last-child(-n+9){border-color:#64dbeb;background:#1d4059}
+#pack button[aria-pressed=true],#items button[aria-pressed=true]{background:#8ef5ee;color:#06162d}
+#pack button[aria-pressed=true] strong{color:inherit}
+#recipes{grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr))}
+#recipes button{text-align:left;line-height:1.25;min-height:64px}
+#recipes button:disabled{cursor:default;opacity:.57}
+@media(max-width:610px){#items{grid-template-columns:repeat(3,minmax(0,1fr))}#kitBox{padding:8px}#kitTop b{font-size:14px}#kitTop button{font-size:13px;padding:5px 8px}#items button{min-height:46px}}
+@media(pointer:fine) and (min-width:850px){#pad #actions{display:grid}#actions [data-key],#actions [data-act]:not(#strike){display:none}}
+@media(max-height:420px) and (min-width:540px){#pad #actions{grid-template-columns:repeat(2,64px);gap:3px}#pad #actions button{min-height:39px}#pad #jump{grid-column:span 2}}
+#pack #items button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #f3fffe}
+#items button:focus-visible,#recipes button:focus-visible{outline-offset:-3px}
+#pack #items button:active,#pack #recipes button:enabled:active{color:#031725;background:#97eeef}
+#session:has(#pack:not([hidden])) #pad{visibility:hidden}
+@media(max-height:360px) and (min-width:540px){#pad #actions{grid-template-columns:repeat(3,54px)}#pad #actions button{font-size:11px}#slots{left:calc(50% - 27px);width:calc(100% - 2 * var(--side) - 300px)}}
