@@ -1,3 +1,4 @@
+import {practice} from './practice.js';
 import {join} from './session.js';
 import {previous} from './recovery.mjs';
 import {DiscordSDK} from '@discord/embedded-app-sdk';
@@ -35,7 +36,7 @@ async function signIn(){
   $('play').onclick=()=>{if(token){$('play').disabled=true;join(token,sdk,auth.user.id,previous(auth.user.id))}};
   show('discord',auth.user.username,'ok');
   const restore=previous(auth.user.id);
-  if(restore){
+  if(restore&&$('session').hidden){
     show('message','Restoring your Microsoft sign-in…');
     $('play').disabled=true;join(token,sdk,auth.user.id,restore);
   }
@@ -72,8 +73,10 @@ async function start(){
     sdk=new DiscordSDK(id);await sdk.ready();
     show('discord','Ready');show('message','Sign in to verify your Discord identity and test the connection to UGN.');
     $('login').onclick=test;$('login').hidden=false;
-    if(previous())await test();
+    if(previous()&&$('session').hidden)await test();
   }catch{show('discord','Unavailable','bad');show('message','Reopen UGN Launcher inside Discord.')}
   finally{clearTimeout(timer)}
 }
+if(embedded)$('session').classList.add('inDiscord');
+$('practice').onclick=practice;
 start();

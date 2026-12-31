@@ -1,16 +1,16 @@
 import {viewport} from './view.js';
 const el=id=>document.getElementById(id);
-const controls=['KeyW','KeyS','KeyA','KeyD','Space','ShiftLeft','ControlLeft'];
+import {controls} from './controls.mjs';
 import {remember as record,forget,previous} from './recovery.mjs';
 export async function join(token,sdk,user,prior){
  const id=prior?.id||Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
  let verifiedName='',joined=false,ack=!!prior,attempts=0,retry;
  function remember(){record(user,id)}
 
- const panel=el('session'),note=el('note'),canvas=el('world'),keys=new Set();
+ const panel=el('session'),note=el('note'),canvas=el('world');
  const abort=new AbortController(),listen=(node,k,fn)=>node.addEventListener(k,fn,{signal:abort.signal});
  const text=s=>note.textContent=s;
- let ws,display,timer,yaw=0,pitch=0,closed=false,playing=false,slot=0,drag,expired=false;
+ let ws,display,timer,yaw=0,pitch=0,closed=false,playing=false,expired=false;
  panel.hidden=false;el('menu').hidden=true;el('ready').hidden=true;el('authbox').hidden=true;
  el('pad').hidden=true;el('hud').textContent='';el('again').hidden=true;
  text(prior?'Restoring your Microsoft sign-in…':'Requesting a private UGN session…');
@@ -21,9 +21,9 @@ export async function join(token,sdk,user,prior){
  function finish(msg,preserve=false,dismiss=false){
    if(closed)return;closed=true;clearTimeout(retry);
    if(preserve)remember();else{forget(id);action('cancel')}
-   abort.abort();clearInterval(timer);clearTimeout(expired);keys.clear();
+   abort.abort();clearInterval(timer);clearTimeout(expired);input.reset();
    ws?.close();display?.close();el('mscode').textContent='';
-   for(const name of ['authbox','again','ready','pad'])el(name).hidden=true;
+   for(const name of ['transfer','authbox','again','ready','pad'])el(name).hidden=true;
    el('hud').textContent='';
    const back=()=>{
      panel.hidden=true;el('menu').hidden=false;problem.hidden=true;
@@ -55,31 +55,14 @@ export async function join(token,sdk,user,prior){
  function look(dx,dy){
    yaw-=dx*.005;pitch=Math.max(-1.54,Math.min(1.54,pitch-dy*.005));display?.look(yaw,pitch)
  }
- function select(i){slot=(i+9)%9;send({action:'slot',slot})}
- listen(canvas,'pointerdown',e=>{canvas.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY]});
- listen(canvas,'pointermove',e=>{if(drag?.[0]===e.pointerId){look(e.clientX-drag[1],e.clientY-drag[2]);drag=[e.pointerId,e.clientX,e.clientY]}});
- listen(canvas,'lostpointercapture',()=>drag=null);
- listen(canvas,'wheel',e=>{e.preventDefault();select(slot+Math.sign(e.deltaY))});
- listen(window,'keydown',e=>{
-   if(!playing||e.altKey||e.metaKey)return;
-   if(controls.includes(e.code)||e.code.startsWith('Arrow')){e.preventDefault();keys.add(e.code)}
-   if(e.repeat)return;
-   if(/^Digit[1-9]$/.test(e.code))select(+e.code[5]-1);
-   if(e.code==='KeyF')action('use');if(e.code==='KeyQ')action('dig');
- });
- listen(window,'keyup',e=>keys.delete(e.code));
- listen(window,'blur',()=>keys.clear());
+ const motion=keys=>send({action:'move',keys,yaw,pitch});
+ const input=controls(listen,canvas,()=>playing&&!closed,look,slot=>send({action:'slot',slot}),act=>{
+   motion(input.read(0));action(act)
+ },()=>motion(0));
  listen(document,'visibilitychange',()=>{
-   keys.clear();
    if(ack&&!joined&&!closed&&document.hidden)remember();
    if(!document.hidden)launchVerified();
  });
-
- for(const b of document.querySelectorAll('#pad [data-key]')){
-   listen(b,'pointerdown',e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key)});
-   listen(b,'lostpointercapture',()=>keys.delete(b.dataset.key));
- }
- for(const b of document.querySelectorAll('#pad [data-act]'))listen(b,'click',()=>action(b.dataset.act));
  function update(m){
    if(['device','progress','profile'].includes(m.event)){if(joined)return;ack=true;remember();attempts=0}
    switch(m.event){
@@ -94,13 +77,13 @@ export async function join(token,sdk,user,prior){
      launchVerified();break;
    case 'notice':text(m.text);break;
    case 'spawn':
-     playing=true;el('ready').hidden=false;el('pad').hidden=false;el('again').hidden=true;
+     input.reset();playing=true;el('transfer').hidden=false;el('ready').hidden=false;el('pad').hidden=false;el('again').hidden=true;
      yaw=m.yaw;pitch=m.pitch;display.look(yaw,pitch);text('Joined UGN · '+m.name);break;
    case 'map':display.map(m.blocks);break;
    case 'state':
-     display.state(m.p,m.actors);slot=m.slot;
+     display.state(m.p,m.actors);const slot=m.slot;input.highlight(slot);
      el('hud').textContent='HP '+m.hp+'  ·  Food '+m.food+'  ·  '+(slot+1)+' '+m.hand+'  ·  Nearby '+m.near;break;
-   case 'death':playing=false;keys.clear();el('again').hidden=false;text('You died.');break;
+   case 'death':playing=false;el('transfer').hidden=true;input.reset();el('pad').hidden=true;el('again').hidden=false;text('You died.');break;
    case 'end':finish(!ack&&m.text?.startsWith('Microsoft sign-in failed')?'Microsoft did not issue a code to the Gateway. Try again in a minute. (MS01)':m.text);break;
    }
  }
@@ -143,8 +126,7 @@ export async function join(token,sdk,user,prior){
    if(closed)return;
    timer=setInterval(()=>{
      if(!playing)return;
-     look(13*(keys.has('ArrowRight')-keys.has('ArrowLeft')),13*(keys.has('ArrowDown')-keys.has('ArrowUp')));
-     send({action:'move',keys:controls.reduce((n,k,i)=>keys.has(k)?n|(1<<i):n,0),yaw,pitch});
+     motion(input.read(.08));
    },80);
  }catch{finish(display?'Could not contact Launcher services.':'WebGL 2 is unavailable. Enable hardware acceleration and reopen Discord.')}
 }
