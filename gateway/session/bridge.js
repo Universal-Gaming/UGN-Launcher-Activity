@@ -64,7 +64,7 @@ function open(user,ws,stop,proof='',resume=false){
         if(m.action==='join'){
           if(latest?.event!=='profile'||state.joining)return;
           state.joining=true;latest=null;limit(60000);
-        }else if(!state.joining||!['move','slot','attack','swap','craft','dig','use','transfer','respawn'].includes(m.action))return end();
+        }else if(!state.joining||!['move','slot','gear','store','closeChest','cancelDraw','guard','attack','swap','craft','dig','use','transfer','respawn'].includes(m.action))return end();
         if(child.connected)child.send(m);
       }catch{end()}
     };

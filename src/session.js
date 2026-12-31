@@ -23,7 +23,7 @@ export async function join(token,sdk,user,prior){
  function finish(msg,preserve=false,dismiss=false){
    if(closed)return;closed=true;clearTimeout(retry);
    if(preserve)remember();else{forget(id);action('cancel')}
-   abort.abort();clearInterval(timer);clearTimeout(expired);input.reset();pack.clear();
+   abort.abort();clearInterval(timer);clearTimeout(expired);input.reset();pack.clear();el('strike').textContent='Attack';
    ws?.close();display?.close();el('mscode').textContent='';
    for(const name of ['transfer','authbox','again','ready','pad'])el(name).hidden=true;
    el('hud').textContent='';
@@ -57,11 +57,15 @@ export async function join(token,sdk,user,prior){
  function look(dx,dy){
    yaw-=dx*.005;pitch=Math.max(-1.54,Math.min(1.54,pitch-dy*.005));display?.look(yaw,pitch)
  }
+ let drawing=false,guarding=false;
+ function cancelBow(){
+   if(drawing||guarding){drawing=guarding=false;el('guard').textContent='Block';action('cancelDraw');el('strike').textContent='Attack'}
+ }
  const motion=keys=>send({action:'move',keys,yaw,pitch});
  const input=controls(listen,canvas,()=>playing&&!closed&&!pack.open,look,slot=>send({action:'slot',slot}),act=>{
    if(act==='attack'&&!kitReady)return text('Waiting for Gateway inventory and combat support.');
    motion(input.read(0));action(act)
- },()=>motion(0));
+ },()=>{motion(0);cancelBow()});
  const pack=bag(listen,send,()=>input.reset());
  listen(document,'visibilitychange',()=>{
    if(ack&&!joined&&!closed&&document.hidden)remember();
@@ -79,6 +83,8 @@ export async function join(token,sdk,user,prior){
      verifiedName=m.name;el('authbox').hidden=true;el('mscode').textContent='';
      text('Java profile verified. Return to Discord to play.');
      launchVerified();break;
+   case 'guard':guarding=m.active;el('guard').textContent=guarding?'Lower':'Block';text(guarding?'Shield raised':'Shield lowered');break;
+   case 'draw':drawing=m.active;el('strike').textContent=drawing?'Fire':'Attack';break;
    case 'bag':kitReady=true;pack.update(m);break;
    case 'feedback':if(m.text==='Swing sent')swing();pack.feedback(m.text);break;
    case 'notice':text(m.text);break;

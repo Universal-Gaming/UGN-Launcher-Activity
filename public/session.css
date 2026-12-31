@@ -88,3 +88,18 @@
 #pad #strike{background:linear-gradient(90deg,#983453 50%,#332441 50%) 0 0/200% 100%}
 #bar #rematch{background:#643c98}
 @media(max-height:390px){#kitTop button,#pack #filterRecipes{min-height:34px}#quickMove{padding-top:3px;margin-top:3px}#itemNote{margin:4px 0}}
+#extras{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr));gap:6px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#extras b{grid-column:1/-1;color:#9aebfc;font-size:13px;letter-spacing:.06em;padding:7px 0 2px}
+#extras button{font-size:13px;line-height:1.25;min-height:58px;padding:7px;text-align:left;overflow-wrap:anywhere;border-color:#5d739d}
+#extras button span{display:block;font-weight:500;color:#a4ffe1;font-size:12px;margin-top:4px}
+#extras button:disabled{cursor:default;opacity:.67}
+#extras button:active span{color:inherit}
+@media(max-width:610px){
+ #kitTop{gap:4px}
+ #kitTop button{flex:1;font-size:12px;padding:3px 4px;min-width:0}
+ #kitTop #closeBag{flex:0 0 38px}
+ #packTitle{display:none}
+ #extras{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+#pad #actions:has(#guard:not([hidden])) #jump{grid-column:span 1}
+#pad #actions #guard:not([hidden]){display:block;background:#20527f}

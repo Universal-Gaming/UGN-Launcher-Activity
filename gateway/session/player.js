@@ -53,8 +53,8 @@ function play(session,send,exit){
   bot.on('error',()=>exit('Connection failed. Check Java multiplayer access.'));
   bot.on('kicked',()=>exit('UGN declined the login or disconnected the session.'));
   bot.on('end',()=>exit('Disconnected from UGN.'));
-  bot.on('death',()=>{spawned=false;send({event:'death'})});
-  bot.on('respawn',()=>{spawned=false;lastMap=''});
+  bot.on('death',()=>{kit.cancel();kit.close();spawned=false;send({event:'death'})});
+  bot.on('respawn',()=>{kit.cancel();kit.close();spawned=false;lastMap=''});
   function transfer(){if(spawned&&Date.now()-lastTransfer>5000){lastTransfer=Date.now();bot.chat('/server universal-smp');send({event:'notice',text:'Requested Universal SMP'})}}
   bot.on('spawn',()=>{
     spawned=true;lastMap='';nextBag=0;
@@ -92,13 +92,18 @@ function play(session,send,exit){
       bot.look(m.yaw%(Math.PI*2),Math.max(-1.55,Math.min(1.55,m.pitch)),true).catch(()=>{});
       return;
     }
+    if(m.action==='closeChest'){kit.close();kit.snapshot(true);return}
+    if(m.action==='cancelDraw'){kit.cancel();return}
     if(kit.busy)return;
-    if(['attack','craft','swap'].includes(m.action)){
+    if(kit.guarding&&m.action!=='guard')kit.cancel();
+    if(kit.drawing&&m.action!=='attack')kit.cancel();
+    if(m.action==='guard'){kit.perform(m).catch(()=>{});return}
+    if(['attack','craft','swap','gear','store'].includes(m.action)){
       if(m.action!=='attack'&&Date.now()-lastAction<200)return send({event:'feedback',text:'Wait a moment and try again.'});
       lastAction=Date.now();
       kit.perform(m).catch(()=>send({event:'feedback',text:'Action unavailable.'}));return;
     }
-    if(Date.now()-lastAction<200)return;
+    if(bot.currentWindow||Date.now()-lastAction<200)return;
     lastAction=Date.now();
     if(m.action==='transfer')transfer();
     if(m.action==='slot'&&Number.isInteger(m.slot)&&m.slot>=0&&m.slot<9)bot.setQuickBarSlot(m.slot);
@@ -108,10 +113,12 @@ function play(session,send,exit){
     }
     if(m.action==='use'){
       const b=bot.blockAtCursor(4);
+      if(b?.name==='chest'){kit.open(b).catch(()=>{});return}
+      if(bot.heldItem?.name==='bow'){send({event:'feedback',text:'Use Attack to draw and release.'});return}
       if(b?.name==='crafting_table'){kit.snapshot(true);send({event:'feedback',text:'Open Bag → Craft while aiming here.'})}
-      else if(b&&bot.heldItem?.name==='crafting_table'){
+      else if(b&&['crafting_table','chest'].includes(bot.heldItem?.name)){
         const up=b.position.offset(0,1,0).minus(b.position);
-        bot.placeBlock(b,up).catch(()=>send({event:'feedback',text:'Cannot place a table here.'}));
+        bot.placeBlock(b,up).catch(()=>send({event:'feedback',text:'Cannot place that block here.'}));
       }
       else if(b)bot.activateBlock(b).catch(()=>{});else bot.activateItem();
     }

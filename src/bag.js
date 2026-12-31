@@ -5,7 +5,42 @@ const el=id=>document.getElementById(id);
 export function bag(listen,send,reset,training=false){
  const modal=el('pack'),grid=el('items'),list=el('recipes'),info=el('itemNote');
  const strip=el('quickMove'),filter=el('filterRecipes');
- let readyOnly=false;
+ const extra=el('extras'),chestTab=el('chestTab');
+ let readyOnly=false,view='',container=false;
+ function tab(value){
+   view=value;selected=-1;craft=value==='craft';render()
+ }
+ function row(title,detail,handler){
+   const b=document.createElement('button'),sub=document.createElement('span');
+   b.textContent=title;sub.textContent=detail;b.append(sub);
+   b.disabled=!handler;if(handler)b.onclick=handler;extra.append(b)
+ }
+ function heading(title){
+   const h=document.createElement('b');h.textContent=title;extra.append(h)
+ }
+ function equipment({gear,slots,revision}){
+   info.textContent='Choose worn gear to remove it. Pick an item below to equip it.';
+   heading('Equipped');
+   kit.parts.forEach((name,part)=>row(name,describe(gear[part]),gear[part]?()=>send({action:'gear',part,from:-1,revision}):null));
+   heading('Wear armor');
+   slots.forEach((item,from)=>{
+     if(!item)return;
+     const part=kit.parts.findIndex((_,i)=>kit.fits(item.name,i));
+     if(part>=0&&part<4)row(label(item.name),'Equip · '+kit.parts[part],()=>send({action:'gear',part,from,revision}));
+   });
+   heading('Move to offhand');
+   slots.forEach((item,from)=>{if(item)row(describe(item),'From slot '+(from+1),()=>send({action:'gear',part:4,from,revision}))})
+ }
+ function chest({slots,storage,revision}){
+   info.textContent=training?'Training chest · Resets when you exit practice.':'Chest open · Close the bag to return to play.';
+   for(const [items,direction,title] of [[storage,'take','Chest'],[slots,'put','Your bag']]){
+     heading(title+' · '+items.filter(Boolean).length+' / '+items.length);
+     if(!items.some(Boolean))row('Empty','No stacks',null);
+     items.forEach((item,from)=>{
+       if(item)row(describe(item),(direction==='take'?'Take':'Store')+' stack · Slot '+(from+1),()=>send({action:'store',direction,from,revision}))
+     })
+   }
+ }
  let data,selected=-1,open=false,craft=false;
  const quick=Array.from(document.querySelectorAll('#slots button'));
  function describe(i){return i?label(i.name)+' ×'+i.count:'Empty'}
@@ -17,6 +52,12 @@ export function bag(listen,send,reset,training=false){
    render()
  }
  function render(){
+   const special=view==='gear'||view==='chest';
+   chestTab.hidden=!data?.storage;
+   for(const id of ['gearTab','itemsTab','craftTab'])el(id).hidden=container;
+   el('gearTab').setAttribute('aria-pressed',String(view==='gear'));
+   chestTab.setAttribute('aria-pressed',String(view==='chest'));
+   extra.hidden=!special;extra.replaceChildren();
    filter.hidden=!craft;
    filter.setAttribute('aria-pressed',String(readyOnly));
    strip.hidden=selected<0||craft;
@@ -30,11 +71,14 @@ export function bag(listen,send,reset,training=false){
        b.onclick=()=>equip(i+1);strip.append(b)
      })
    }
-   grid.hidden=craft;list.hidden=!craft;
-   el('itemsTab').setAttribute('aria-pressed',String(!craft));
+   grid.hidden=craft||special;list.hidden=!craft;
+   el('itemsTab').setAttribute('aria-pressed',String(!craft&&!special));
    el('craftTab').setAttribute('aria-pressed',String(craft));
    grid.replaceChildren();list.replaceChildren();
    if(!data){info.textContent='Waiting for Gateway inventory…';return}
+   if(view==='gear'&&!data.gear){info.textContent='Waiting for equipment data.';return}
+   if(view==='gear')return equipment(data);
+   if(view==='chest')return chest(data);
    const {slots,table,revision}=data;
    info.textContent=craft?(table?'Crafting table in reach':'Hand crafting · Aim at a table for tools'):(selected<0?'Pick a stack, then a destination. Cyan slots are your hotbar.':describe(slots[selected])+' · Choose a slot or use 1–9 below.');
    if(craft){
@@ -81,11 +125,17 @@ export function bag(listen,send,reset,training=false){
  }
  function toggle(show){
    reset();readyOnly=false;open=show;modal.hidden=!open;selected=-1;
-   if(open){craft=false;render();el('closeBag').focus()}
+   if(open){tab(container?'chest':'');el('closeBag').focus()}
+   else if(container)send({action:'closeChest'})
  }
  function update(m){
    if(!Array.isArray(m.slots)||m.slots.length!==36)return;
+   const opening=!training&&!!m.storage&&!container;
+   container=!training&&!!m.storage;
+   el('guard').hidden=m.gear?.[4]?.name!=='shield';
    data=m;selected=-1;
+   if(opening)toggle(true);
+   else if(!training&&!container&&view==='chest'){view='';toggle(false)}
    quick.forEach((b,i)=>{
      const item=m.slots[27+i];
      b.textContent=item?item.name.split('_').map(w=>w.slice(0,2)).join('').slice(0,4).toUpperCase()+'\n'+item.count:String(i+1);
@@ -96,15 +146,18 @@ export function bag(listen,send,reset,training=false){
  listen(filter,'click',()=>{readyOnly=!readyOnly;render()});
  listen(el('bag'),'click',()=>toggle(true));
  listen(el('closeBag'),'click',()=>toggle(false));
- listen(el('itemsTab'),'click',()=>{selected=-1;craft=false;render()});
- listen(el('craftTab'),'click',()=>{selected=-1;craft=true;render()});
+ listen(el('itemsTab'),'click',()=>tab(''));
+ listen(el('gearTab'),'click',()=>tab('gear'));
+ listen(chestTab,'click',()=>tab('chest'));
+ listen(el('craftTab'),'click',()=>tab('craft'));
  listen(window,'keydown',e=>{
    if(e.repeat||e.altKey||e.metaKey||e.ctrlKey||el('pad').hidden)return;
    if(open&&selected>=0&&/^Digit[1-9]$/.test(e.code)){e.preventDefault();equip(Number(e.code[5]));return}
    if(e.code==='KeyE'||(open&&e.code==='Escape')){e.preventDefault();toggle(!open)}
  });
  function clear(){
-   strip.replaceChildren();open=false;modal.hidden=true;data=null;selected=-1;
+   el('guard').hidden=true;el('guard').textContent='Block';
+   extra.replaceChildren();container=false;view='';strip.replaceChildren();open=false;modal.hidden=true;data=null;selected=-1;
    grid.replaceChildren();list.replaceChildren();
    quick.forEach((b,i)=>{b.textContent=String(i+1);b.title='';b.setAttribute('aria-label','Slot '+(i+1))})
  }

@@ -57,6 +57,7 @@ export function controls(listen,canvas,active,look,select,act,stop){
    if(codes.includes(e.code)||e.code.startsWith('Arrow')){e.preventDefault();keys.add(e.code)}
    if(e.repeat)return;
    if(/^Digit[1-9]$/.test(e.code))pick(+e.code[5]-1);
+   if(e.code==='KeyG'&&!el('guard').hidden)act('guard');
    if(e.code==='KeyR')act('attack');
    if(e.code==='KeyF')act('use');if(e.code==='KeyQ')act('dig');
  });
