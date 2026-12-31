@@ -7,9 +7,11 @@ async function authorize(flow,send,licensed,get=fetch){
     const msa=await flow.getMsaToken();
     notice('Xbox Live sign-in');
     const user=await flow.xbl.getUserToken(msa,true);
+    notice('Xbox device authorization');
+    const deviceToken=await flow.xbl.getDeviceToken(flow.options);
     notice('Xbox multiplayer authorization');
     const rp='rp://api.minecraftservices.com/';
-    const xsts=await flow.xbl.getXSTSToken({userToken:user},{relyingParty:rp});
+    const xsts=await flow.xbl.getXSTSToken({userToken:user,deviceToken},{relyingParty:rp});
     notice('Minecraft Services sign-in');
     const token=await flow.mca.getAccessToken(xsts);
     notice('Checking Java Edition ownership');
@@ -25,8 +27,11 @@ async function authorize(flow,send,licensed,get=fetch){
     notice('Preparing Java profile');
     session.certificates=await flow.mca.fetchCertificates(token).catch(()=>undefined);
     return {session};
-  }catch{
-    return {error:stage+' failed. '+(stage==='Microsoft sign-in'?'The code may have expired or been declined.':'Microsoft approval completed. Check the account and service status.')};
+  }catch(err){
+    // Prismarine errors may include the entire provider response. Keep only the HTTP status.
+    const status=/^([45]\d{2}) /.exec(err?.message)?.[1];
+    const detail=status?' (HTTP '+status+')':err?.name==='TimeoutError'?' (timeout)':err?.message==='fetch failed'?' (network)':'';
+    return {error:stage+' failed'+detail+'. '+(stage==='Microsoft sign-in'?'The code may have expired or been declined.':'Microsoft approval completed. Check the account and service status.')};
   }
 }
 module.exports={authorize};
