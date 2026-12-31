@@ -1,6 +1,7 @@
 'use strict';
 const {fork}=require('node:child_process');
 const workers=new Map(),recent=new Map();
+const diagnosticEnd=require('node:fs').statSync(__filename).mtimeMs+20*60*1000;
 const send=(ws,m)=>{if(ws?.readyState===1&&ws.bufferedAmount<1024*1024)ws.send(JSON.stringify(m))};
 function open(user,ws,stop,proof='',resume=false){
   const now=Date.now();
@@ -14,6 +15,22 @@ function open(user,ws,stop,proof='',resume=false){
   if(workers.size>=2||last||recent.has(user))return reject('A session is active or the two-player preview is busy. Close the other session before retrying.');
   recent.set(user,now+20000);
   const child=fork(__dirname+'/player.js',[],{env:{NODE_ENV:'production',PATH:process.env.PATH},execArgv:['--max-old-space-size=448'],stdio:['ignore','ignore','ignore','ipc']});
+  // Launcher diagnostic window. Only fixed labels, never payloads.
+  const log=label=>{if(Date.now()<diagnosticEnd)console.log('[Launch]',new Date().toISOString().slice(11,19),child.pid,label)};
+  log('started');
+  let transferred=false,world=false;
+  const stages=['Xbox Live sign-in','Xbox device authorization','Xbox multiplayer authorization','Minecraft Services sign-in','Checking Java Edition ownership','Checking multiplayer access','Preparing Java profile'];
+  child.on('message',m=>{
+    if(m.event==='progress'){const stage=stages.find(s=>m.text===s+'…');if(stage)log(stage)}
+    if(m.event==='device')log('code issued');
+    if(m.event==='profile')log('Java verified');
+    if(m.event==='spawn'){world=false;log(transferred?'spawn after transfer request':'UGN spawn')}
+    if(m.event==='map'&&!world){world=true;log('world data')}
+    if(m.event==='notice'&&m.text==='Requested Universal SMP'){transferred=true;log('SMP requested')}
+    if(m.event==='notice'&&m.text==='Connecting to UGN…')log('joining UGN');
+    if(m.event==='end')log('session ended '+(m.text?.match(/HTTP [45][0-9][0-9]/)?.[0]||''));
+  });
+  child.once('exit',()=>log('worker stopped'));
   const state={proof,joining:false,attach};
   workers.set(user,state);
   let halted=false,deadline,grace,latest,current,terminate;
